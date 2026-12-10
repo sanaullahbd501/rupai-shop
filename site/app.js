@@ -1030,6 +1030,27 @@ function toast(message) {
   toastTimer = setTimeout(() => $("#toast").classList.remove("show"), 2600);
 }
 
+
+// Category cards: gentle fade/slide-in when they scroll into view.
+// .js-reveal is only added by JS, so if the observer fails the cards are
+// never hidden in the first place.
+(function () {
+  var grid = document.querySelector(".category-grid");
+  if (!grid) return;
+  var cards = grid.querySelectorAll(".category");
+  if (!("IntersectionObserver" in window)) {
+    cards.forEach(function (c) { c.classList.add("in-view"); });
+    return;
+  }
+  grid.classList.add("js-reveal");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add("in-view"); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.15 });
+  cards.forEach(function (c) { io.observe(c); });
+})();
+
 refreshBagCount();
 loadProducts();
 window.addEventListener("hashchange", route);
