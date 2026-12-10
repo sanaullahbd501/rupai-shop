@@ -416,6 +416,7 @@ function renderDetail() {
             ? `<img id="detailMainImg" src="${esc(main)}" alt="${esc(p.name)}" onerror="this.style.display='none'">`
             : `<div class="sample-art"><span>RUPAI</span></div>`}
           ${p.images.length > 1 ? `<span class="detail-counter" id="detailCounter">${detail.imageIdx + 1}/${p.images.length}</span>` : ""}
+          ${p.images.length > 1 ? `<button type="button" class="gallery-arrow gallery-prev" data-gallery-nav="-1" aria-label="আগের ছবি">‹</button><button type="button" class="gallery-arrow gallery-next" data-gallery-nav="1" aria-label="পরের ছবি">›</button>` : ""}
         </div>
         ${p.images.length > 1
           ? `<div class="detail-thumbs">${p.images
@@ -471,11 +472,25 @@ function renderDetail() {
       </div>
     </div>
     ${related.length
-      ? `<div class="detail-related"><h2>সম্পর্কিত পণ্য</h2><div class="product-grid">${related.map(card).join("")}</div></div>`
+      ? `<div class="detail-related"><h2>সম্পর্কিত পণ্য</h2><div class="row-scroll"><button type="button" class="row-arrow row-prev" data-row-nav="-1" aria-label="আগের পণ্য">‹</button><div class="product-grid row-cards">${related.map(card).join("")}</div><button type="button" class="row-arrow row-next" data-row-nav="1" aria-label="পরের পণ্য">›</button></div></div>`
       : ""}
     ${popular.length
-      ? `<div class="detail-related"><h2>🔥 জনপ্রিয় পণ্য</h2><p class="detail-sub">সবচেয়ে বেশি বিক্রি হওয়া পণ্য</p><div class="product-grid">${popular.map(card).join("")}</div></div>`
+      ? `<div class="detail-related"><h2>🔥 জনপ্রিয় পণ্য</h2><p class="detail-sub">সবচেয়ে বেশি বিক্রি হওয়া পণ্য</p><div class="row-scroll"><button type="button" class="row-arrow row-prev" data-row-nav="-1" aria-label="আগের পণ্য">‹</button><div class="product-grid row-cards">${popular.map(card).join("")}</div><button type="button" class="row-arrow row-next" data-row-nav="1" aria-label="পরের পণ্য">›</button></div></div>`
       : ""}`;
+}
+
+// Switch the detail-page main photo (used by thumbnails and gallery arrows).
+function setDetailImage(idx) {
+  if (!detail) return;
+  const p = detail.product;
+  const n = p.images.length;
+  detail.imageIdx = ((idx % n) + n) % n;
+  const img = $("#detailMainImg");
+  if (img) img.src = p.images[detail.imageIdx];
+  const counter = $("#detailCounter");
+  if (counter) counter.textContent = `${detail.imageIdx + 1}/${n}`;
+  document.querySelectorAll(".detail-thumb").forEach((t, i) =>
+    t.classList.toggle("active", i === detail.imageIdx));
 }
 
 // ---- Bag (real items, saved in this browser) --------------------------------
@@ -658,20 +673,19 @@ $("#productDetail").addEventListener("click", async (event) => {
     if (p && !p.outOfStock) addToBag(p, p.sizes.length ? p.sizes[0] : null);
     return;
   }
+  const navBtn = event.target.closest("[data-gallery-nav]");
+  if (navBtn) { setDetailImage(detail.imageIdx + Number(navBtn.dataset.galleryNav)); return; }
+  const rowBtn = event.target.closest("[data-row-nav]");
+  if (rowBtn) {
+    const wrap = rowBtn.closest(".row-scroll");
+    const row = wrap ? wrap.querySelector(".row-cards") : null;
+    if (row) row.scrollBy({ left: Number(rowBtn.dataset.rowNav) * row.clientWidth * 0.8, behavior: "smooth" });
+    return;
+  }
   const cardEl = event.target.closest("[data-open]");
   if (cardEl) { openProduct(cardEl.dataset.open); return; }
   const thumb = event.target.closest("[data-thumb]");
-  if (thumb) {
-    detail.imageIdx = Number(thumb.dataset.thumb);
-    const p = detail.product;
-    const img = $("#detailMainImg");
-    if (img) img.src = p.images[detail.imageIdx];
-    const counter = $("#detailCounter");
-    if (counter) counter.textContent = `${detail.imageIdx + 1}/${p.images.length}`;
-    document.querySelectorAll(".detail-thumb").forEach((t, i) =>
-      t.classList.toggle("active", i === detail.imageIdx));
-    return;
-  }
+  if (thumb) { setDetailImage(Number(thumb.dataset.thumb)); return; }
   const sizeBtn = event.target.closest("[data-size]");
   if (sizeBtn) {
     detail.size = sizeBtn.dataset.size;
