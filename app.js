@@ -35,7 +35,7 @@ let catalogReady = false;
 // but the fields search + grid need are only ~150KB. Keep that in this
 // browser for 30 minutes so repeat visits render instantly and search works
 // right away; a fresh copy still loads in the background.
-const CATALOG_CACHE_KEY = "rupai-catalog-lite-v1";
+const CATALOG_CACHE_KEY = "rupai-catalog-lite-v2";
 const CATALOG_CACHE_TTL = 30 * 60 * 1000;
 const LITE_FIELDS = ["id", "name", "name_bn", "category", "price", "compare_at_price", "images", "stock", "available", "sold_count", "colors", "sizes", "size_prices", "video_url", "is_new"];
 
@@ -141,6 +141,15 @@ function normalize(p) {
     : Number(p.price ?? 0);
   const name = rebrand(p.name_bn || p.name || "প্রোডাক্ট");
   const rawDesc = p.description_bn || p.description || "";
+  // Repeat visits render from the lite cache, which drops the raw HTML
+  // description (too big to store). Fall back to the small derived forms
+  // the cache kept, so search still matches description words and the
+  // detail page still shows the highlight + size chart before the fresh
+  // feed arrives. Old v1 caches have none of these — they read as empty
+  // here and are replaced by the fresh feed as before.
+  const descText = rawDesc ? rebrand(plainText(rawDesc)) : rebrand(p._desc || "");
+  const descSections = rawDesc ? extractDescSections(rawDesc) : (p._descSections || []);
+  const sizeChart = rawDesc ? extractSizeTable(rawDesc) : (p._sizeChart || null);
   const images = Array.isArray(p.images)
     ? p.images.filter((x) => typeof x === "string" && /^https?:\/\//i.test(x))
     : [];
@@ -171,7 +180,7 @@ function normalize(p) {
     id: String(p.id ?? p.slug ?? name),
     name,
     name_bn: name,
-    description: rebrand(plainText(rawDesc)),
+    description: descText,
     // Precomputed once here (not on every keystroke): the lowercased text
     // search matches against — name, category, description, colors, sizes,
     // prices. Filtering 142 products then costs almost nothing.
@@ -179,14 +188,14 @@ function normalize(p) {
       name, p.name_bn || "", p.name || "", p.slug || "", p.id,
       (p.category && (p.category.name_bn || p.category.name)) || "",
       categoryKey(p), CATEGORY_LABELS[categoryKey(p)] || "",
-      rebrand(plainText(rawDesc)),
+      descText,
       ...colors, ...sizes.map(String),
       current, old, p.price, p.original_price, p.compare_at_price,
     ].join(" ").toLocaleLowerCase("bn"),
     // Structured description sections (Product Highlight, fabric, benefits,
     // care) pulled from the supplier's own description HTML — used by the
     // detail page বিবরণ accordion. Never invented; empty when absent.
-    descSections: extractDescSections(rawDesc),
+    descSections,
     current,
     old: old > current ? old : null,
     discount: old > current ? Math.round(((old - current) / old) * 100) : 0,
@@ -197,7 +206,7 @@ function normalize(p) {
     colors,
     sizes,
     sizePrices,
-    sizeChart: extractSizeTable(p.description_bn || p.description || ""),
+    sizeChart,
     stock,
     available,
     outOfStock: available && stock !== null && stock <= 0,
@@ -430,7 +439,15 @@ function render() {
     ? `${list.length}টি সার্চ ফলাফল`
     : `${list.length}টি প্রোডাক্ট`;
 
-  $("#moreBtn").hidden = state.visible >= list.length;
+  // Load More shows how many are still hidden, so a visitor can see at a
+  // glance that there is more to see ("আরো প্রোডাক্ট দেখুন" + count).
+  const remaining = list.length - state.visible;
+  const moreBtn = $("#moreBtn");
+  moreBtn.hidden = remaining <= 0;
+  moreBtn.textContent =
+    remaining > 0
+      ? `আরো প্রোডাক্ট দেখুন ↓ (আরও ${remaining}টি)`
+      : "আরো প্রোডাক্ট দেখুন ↓";
 }
 
 // ---- Product detail page ----------------------------------------------------
@@ -725,6 +742,19 @@ function saveCatalogCache(raw) {
     const lite = raw.map((p) => {
       const q = {};
       for (const k of LITE_FIELDS) if (p[k] !== undefined) q[k] = p[k];
+      // Descriptions are ~5MB of the ~5.6MB feed (raw HTML), so they stay
+      // out of the cache — but the search index and the detail page both
+      // need them. Cache the small derived forms instead (~200KB total for
+      // all 142 products): plain text for search, the parsed size chart,
+      // and the parsed description sections (Product Highlight, fabric,
+      // checklist, care). All come from the product's own description;
+      // nothing is invented.
+      const rawDesc = p.description_bn || p.description || "";
+      if (rawDesc) {
+        q._desc = plainText(rawDesc);
+        q._sizeChart = extractSizeTable(rawDesc);
+        q._descSections = extractDescSections(rawDesc);
+      }
       return q;
     });
     localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({ at: Date.now(), products: lite }));
