@@ -788,6 +788,13 @@ document.addEventListener("keydown", (event) => {
 });
 
 $("#menuBtn").addEventListener("click", () => $("#nav").classList.toggle("open"));
+
+// "উপরে যান" footer button: scroll to the top of the CURRENT page only.
+// It must not change the hash — any hash change makes route() show the home
+// view, which used to kick product-page visitors back to the hero section.
+$("#backTopBtn").addEventListener("click", () =>
+  window.scrollTo({ top: 0, behavior: "smooth" }),
+);
 document.querySelectorAll("#nav a").forEach((a) =>
   a.addEventListener("click", () => $("#nav").classList.remove("open")),
 );
