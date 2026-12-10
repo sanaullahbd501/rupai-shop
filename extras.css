@@ -490,14 +490,19 @@ body.detail-open main > section#productDetail {
   gap: 28px;
   align-items: start;
 }
+.detail-gallery {
+  max-width: 480px;
+  width: 100%;
+  margin: 0 auto;
+}
 .detail-main {
   position: relative;
 }
 .detail-main img {
   width: 100%;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  object-position: top center;
+  max-height: 520px;
+  object-fit: contain;
+  object-position: center;
   border-radius: 12px;
   display: block;
   background: #fdf6f6;
@@ -595,6 +600,9 @@ body.detail-open main > section#productDetail {
 @media (max-width: 700px) {
   .detail-grid {
     grid-template-columns: 1fr;
+  }
+  .detail-main img {
+    max-height: 420px;
   }
   .detail-info h1 {
     font-size: 19px;
