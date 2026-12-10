@@ -60,6 +60,34 @@ function plainText(html) {
   return (div.textContent || "").replace(/\s+/g, " ").trim();
 }
 
+// The supplier description carries a size-chart table. plainText() drops it
+// (its numbers collapse into jumbled text when tags are stripped); extract
+// it here so the detail page can show it as a real table in the Rupai theme.
+function extractSizeTable(html) {
+  const div = document.createElement("div");
+  div.innerHTML = String(html ?? "");
+  const table = div.querySelector("table");
+  if (!table) return null;
+  const rows = [...table.querySelectorAll("tr")]
+    .map((tr) =>
+      [...tr.querySelectorAll("th, td")]
+        .map((c) => (c.textContent || "").replace(/\s+/g, " ").trim())
+        .slice(0, 6),
+    )
+    .filter((r) => r.length >= 2 && r.some((c) => c !== ""));
+  if (rows.length < 2) return null;
+  return { headers: rows[0], rows: rows.slice(1, 13) };
+}
+
+function sizeChartHtml(p) {
+  if (!p.sizeChart) return "";
+  const th = p.sizeChart.headers.map((h) => `<th>${esc(rebrand(h))}</th>`).join("");
+  const rows = p.sizeChart.rows
+    .map((r) => `<tr>${r.map((c) => `<td>${esc(rebrand(c))}</td>`).join("")}</tr>`)
+    .join("");
+  return `<h4 class="detail-chart-title">📏 সাইজ চার্ট</h4><div class="detail-chart-wrap"><table class="detail-chart"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
 // ---- Category mapping (live API gives category.name_bn) -------------------
 const CATEGORY_LABELS = {
   saree: "শাড়ি",
@@ -139,6 +167,7 @@ function normalize(p) {
     colors,
     sizes,
     sizePrices,
+    sizeChart: extractSizeTable(p.description_bn || p.description || ""),
     stock,
     available,
     outOfStock: available && stock !== null && stock <= 0,
@@ -409,7 +438,7 @@ function renderDetail() {
         <div class="detail-accordions">
           <details class="detail-acc">
             <summary>📄 বিবরণ</summary>
-            <div class="detail-acc-body"><p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p></div>
+            <div class="detail-acc-body"><p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p>${sizeChartHtml(p)}</div>
           </details>
           <details class="detail-acc">
             <summary>🔄 Return, Exchange &amp; Cancellation Policy</summary>

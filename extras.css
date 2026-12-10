@@ -663,3 +663,40 @@ body.detail-open main > section#productDetail {
 .detail-acc-body li {
   margin-bottom: 4px;
 }
+
+/* Size chart table inside the Description accordion — Rupai theme
+   (burgundy header), built from the supplier description's own table. */
+.detail-chart-title {
+  font-size: 13px;
+  margin: 14px 0 8px;
+}
+.detail-chart-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.detail-chart {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: center;
+  min-width: 320px;
+}
+.detail-chart th {
+  background: var(--wine);
+  color: #fff;
+  padding: 9px 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.detail-chart td {
+  padding: 8px;
+  border-top: 1px solid var(--line);
+}
+.detail-chart tbody tr:nth-child(even) td {
+  background: #fdf6f6;
+}
+.detail-chart td:first-child,
+.detail-chart th:first-child {
+  font-weight: 600;
+}
