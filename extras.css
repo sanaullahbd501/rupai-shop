@@ -463,3 +463,140 @@
     animation: none;
   }
 }
+
+/* Product detail page — a separate page per product (#/product/<id>), like
+   Shadamon's product page. The shop sections hide while a detail is open;
+   browser Back returns to the grid. */
+#productDetail {
+  display: none;
+}
+body.detail-open main > section {
+  display: none;
+}
+body.detail-open main > section#productDetail {
+  display: block;
+}
+.detail-crumb {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 18px;
+}
+.detail-crumb a {
+  color: var(--wine);
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  align-items: start;
+}
+.detail-main {
+  position: relative;
+}
+.detail-main img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 12px;
+  display: block;
+  background: #fdf6f6;
+}
+.detail-counter {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+.detail-thumbs {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.detail-thumb {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  flex: 0 0 auto;
+}
+.detail-thumb.active {
+  border-color: var(--wine);
+}
+.detail-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.detail-info h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.5;
+}
+.detail-buy {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  margin-top: 4px;
+}
+.qty-stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  padding: 4px 6px;
+  background: #fff;
+}
+.qty-stepper button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.qty-stepper b {
+  min-width: 28px;
+  text-align: center;
+  font-size: 14px;
+}
+.detail-buy .modal-add {
+  flex: 1;
+  margin-top: 0;
+}
+.detail-delivery {
+  background: #fdf6f6;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.detail-related {
+  margin-top: 44px;
+}
+.detail-related h2 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+@media (max-width: 700px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .detail-info h1 {
+    font-size: 19px;
+  }
+}

@@ -289,95 +289,122 @@ function render() {
   $("#moreBtn").hidden = state.visible >= list.length;
 }
 
-// ---- Product detail modal ---------------------------------------------------
-let modalProduct = null;
-let modalSize = null;
-let modalImageIdx = 0;
+// ---- Product detail page ----------------------------------------------------
+// Every product click opens its own page, #/product/<id> — like Shadamon's
+// product page, with a big gallery, sizes, quantity and related products.
+// Browser Back returns to the shop grid, and the link is shareable.
+let detail = null; // { product, size, imageIdx, qty }
+
+function productUrl(p) {
+  return location.origin + location.pathname + "#/product/" + encodeURIComponent(p.id);
+}
 
 function openProduct(id) {
-  const p = state.products.find((x) => x.id === id);
-  if (!p) return;
-  modalProduct = p;
-  modalSize = p.sizes.length ? p.sizes[0] : null;
-  fillModal();
-  $("#productModal").classList.add("open");
-  document.body.style.overflow = "hidden";
+  location.hash = "#/product/" + encodeURIComponent(id);
 }
 
-function modalPrice() {
-  if (!modalProduct) return 0;
-  if (modalSize && modalProduct.sizePrices[modalSize] !== undefined) {
-    return modalProduct.sizePrices[modalSize];
-  }
-  return modalProduct.current;
-}
-
-function renderModalImage() {
-  const p = modalProduct;
-  if (!p) return;
-  const host = $("#modalImage");
-  if (!p.images.length) {
-    host.innerHTML = `<div class="sample-art"><span>RUPAI</span></div>`;
-    return;
-  }
-  // The Partner API gives 2–18 photos per product — show them all as a
-  // gallery instead of only the first photo.
-  const main = p.images[Math.min(modalImageIdx, p.images.length - 1)];
-  host.innerHTML =
-    `<img class="modal-main-img" src="${esc(main)}" alt="${esc(p.name)}" onerror="this.style.display='none'">` +
-    (p.images.length > 1
-      ? `<div class="modal-thumbs">${p.images
-          .map((src, i) => `<img class="modal-thumb${i === modalImageIdx ? " active" : ""}" data-thumb="${i}" src="${esc(src)}" alt="">`)
-          .join("")}</div>`
-      : "");
-}
-
-function fillModal() {
-  const p = modalProduct;
-  if (!p) return;
-  modalImageIdx = 0;
-  renderModalImage();
-  $("#modalCategory").textContent = CATEGORY_LABELS[p.category] || p.categoryLabel || "";
-  $("#modalName").textContent = p.name;
-  $("#modalDesc").textContent = p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।";
-  $("#modalSold").textContent = p.sold > 0 ? `${p.sold.toLocaleString("en-BD")}টি বিক্রি হয়েছে` : "";
-  $("#modalStock").textContent = p.outOfStock
-    ? "স্টক শেষ"
-    : p.stock !== null
-      ? `স্টকে আছে (${p.stock}টি)`
-      : "স্টকে আছে";
-  $("#modalStock").className = p.outOfStock ? "modal-stock out" : "modal-stock";
-  $("#modalVideo").innerHTML = p.video
-    ? `<a href="${esc(p.video)}" target="_blank" rel="noopener">ভিডিও দেখুন ↗</a>`
-    : "";
-  const sizeBox = $("#modalSizes");
-  if (p.sizes.length) {
-    sizeBox.innerHTML =
-      `<span class="modal-label">সাইজ:</span>` +
-      p.sizes.map((s) => `<button class="size-chip${s === modalSize ? " active" : ""}" data-size="${esc(s)}">${esc(s)}</button>`).join("");
-    sizeBox.querySelectorAll(".size-chip").forEach((b) =>
-      b.addEventListener("click", () => { modalSize = b.dataset.size; fillModal(); }),
-    );
+function route() {
+  const m = location.hash.match(/^#\/product\/(.+)$/);
+  if (m) {
+    // Products may still be loading — loadProducts() calls route() again
+    // once they arrive, so a direct product link still opens.
+    if (!state.products.length) return;
+    showDetail(decodeURIComponent(m[1]));
   } else {
-    sizeBox.innerHTML = "";
+    showHome();
   }
-  $("#modalColors").innerHTML = p.colors.length
-    ? `<span class="modal-label">কালার:</span>` + p.colors.map((c) => `<span class="color-chip">${esc(c)}</span>`).join("")
-    : "";
-  $("#modalPrice").innerHTML = `
-    <span class="current-price">${money(modalPrice())}</span>
-    ${p.old ? `<span class="old-price">${money(p.old)}</span><span class="discount">${p.discount}% OFF</span>` : ""}`;
-  const addBtn = $("#modalAdd");
-  addBtn.disabled = p.outOfStock;
-  addBtn.textContent = p.outOfStock ? "স্টক শেষ" : "ব্যাগে যোগ করুন +";
 }
 
-function closeProduct() {
-  $("#productModal").classList.remove("open");
-  document.body.style.overflow = "";
-  modalProduct = null;
+function showHome() {
+  detail = null;
+  document.body.classList.remove("detail-open");
+  document.title = "RUPAI SHOP | Premium Fashion";
 }
 
+function showDetail(id) {
+  const p = state.products.find((x) => x.id === id);
+  if (!p) { showHome(); return; }
+  detail = { product: p, size: p.sizes.length ? p.sizes[0] : null, imageIdx: 0, qty: 1 };
+  document.body.classList.add("detail-open");
+  document.title = `${p.name} | রুপাই শপ`;
+  renderDetail();
+  window.scrollTo({ top: 0 });
+}
+
+function detailPrice() {
+  if (!detail) return 0;
+  const p = detail.product;
+  if (detail.size && p.sizePrices[detail.size] !== undefined) return p.sizePrices[detail.size];
+  return p.current;
+}
+
+function renderDetail() {
+  const p = detail.product;
+  const host = $("#productDetail");
+  const main = p.images[detail.imageIdx] || "";
+  const related = state.products
+    .filter((x) => x.id !== p.id && x.category === p.category)
+    .slice(0, 8);
+  host.innerHTML = `
+    <nav class="detail-crumb"><a href="#products">← সব প্রোডাক্ট</a><span> / </span><span>${esc(CATEGORY_LABELS[p.category] || p.categoryLabel || "")}</span></nav>
+    <div class="detail-grid">
+      <div class="detail-gallery">
+        <div class="detail-main">
+          ${main
+            ? `<img id="detailMainImg" src="${esc(main)}" alt="${esc(p.name)}" onerror="this.style.display='none'">`
+            : `<div class="sample-art"><span>RUPAI</span></div>`}
+          ${p.images.length > 1 ? `<span class="detail-counter" id="detailCounter">${detail.imageIdx + 1}/${p.images.length}</span>` : ""}
+        </div>
+        ${p.images.length > 1
+          ? `<div class="detail-thumbs">${p.images
+              .map((src, i) => `<img class="detail-thumb${i === detail.imageIdx ? " active" : ""}" data-thumb="${i}" src="${esc(src)}" alt="">`)
+              .join("")}</div>`
+          : ""}
+      </div>
+      <div class="detail-info">
+        <div class="product-category">${esc(CATEGORY_LABELS[p.category] || p.categoryLabel || "")}</div>
+        <h1>${esc(p.name)}</h1>
+        <div class="prices" id="detailPrice">
+          <span class="current-price">${money(detailPrice())}</span>
+          ${p.old ? `<span class="old-price">${money(p.old)}</span><span class="discount">${p.discount}% OFF</span>` : ""}
+        </div>
+        <div class="modal-meta">
+          <span class="modal-stock">${p.stock !== null ? `স্টকে আছে (${p.stock}টি)` : "স্টকে আছে"}</span>
+          ${p.sold > 0 ? `<span>${p.sold.toLocaleString("en-BD")}টি বিক্রি হয়েছে</span>` : ""}
+          ${p.video ? `<span><a href="${esc(p.video)}" target="_blank" rel="noopener">ভিডিও দেখুন ↗</a></span>` : ""}
+        </div>
+        <p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p>
+        ${p.sizes.length
+          ? `<div class="modal-sizes" id="detailSizes"><span class="modal-label">সাইজ:</span>${p.sizes
+              .map((s) => `<button class="size-chip${s === detail.size ? " active" : ""}" data-size="${esc(s)}">${esc(s)}</button>`)
+              .join("")}</div>`
+          : ""}
+        ${p.colors.length
+          ? `<div class="modal-colors"><span class="modal-label">কালার:</span>${p.colors.map((c) => `<span class="color-chip">${esc(c)}</span>`).join("")}</div>`
+          : ""}
+        <div class="detail-buy">
+          <div class="qty-stepper">
+            <button type="button" data-qty="-1" aria-label="কমান">−</button>
+            <b id="detailQty">1</b>
+            <button type="button" data-qty="1" aria-label="বাড়ান">+</button>
+          </div>
+          <button id="detailAdd" class="primary modal-add" type="button">ব্যাগে যোগ করুন +</button>
+        </div>
+        <button id="detailShare" class="text-btn modal-share" type="button">শেয়ার করুন ↗</button>
+        <div class="detail-delivery">
+          <strong>ডেলিভারি তথ্য</strong>
+          <span>ঢাকার ভিতরে ৳৮০ · আশেপাশে ৳১০০ · বাইরে ৳১৩০</span>
+          <span>ক্যাশ অন ডেলিভারি — পণ্য দেখে টাকা দিন</span>
+          <span>সহজ রিটার্ন অভিজ্ঞতা</span>
+        </div>
+      </div>
+    </div>
+    ${related.length
+      ? `<div class="detail-related"><h2>সম্পর্কিত পণ্য</h2><div class="product-grid">${related.map(card).join("")}</div></div>`
+      : ""}`;
+}
+
+// ---- Bag (real items, saved in this browser) --------------------------------
 // ---- Bag (real items, saved in this browser) --------------------------------
 function loadBag() {
   try {
@@ -402,12 +429,12 @@ function refreshBagCount() {
   $("#bagCount").textContent = bagCount();
 }
 
-function addToBag(product, size) {
+function addToBag(product, size, qty = 1) {
   const bag = loadBag();
   const price = size && product.sizePrices[size] !== undefined ? product.sizePrices[size] : product.current;
   const key = `${product.id}__${size || ""}`;
   const found = bag.find((item) => item.key === key);
-  if (found) found.qty += 1;
+  if (found) found.qty += qty;
   else {
     bag.push({
       key,
@@ -416,7 +443,7 @@ function addToBag(product, size) {
       size: size || "",
       price,
       image: product.images[0] || "",
-      qty: 1,
+      qty,
     });
   }
   saveBag(bag);
@@ -506,6 +533,7 @@ async function loadProducts() {
   state.visible = 10;
   $("#apiStatus").textContent = `লাইভ ক্যাটালগ · ${state.products.length}টি প্রোডাক্ট`;
   render();
+  route();
 }
 
 // ---- Wiring ------------------------------------------------------------------
@@ -547,44 +575,72 @@ document.querySelector("#heroProductCollage").addEventListener("click", (event) 
   if (cardEl) openProduct(cardEl.dataset.open);
 });
 
-$("#modalClose").addEventListener("click", closeProduct);
-$("#modalImage").addEventListener("click", (event) => {
+// Detail page clicks: thumbnails, sizes, quantity, bag, share, related cards.
+$("#productDetail").addEventListener("click", async (event) => {
+  if (!detail) return;
+  const addBtn = event.target.closest("[data-add]");
+  if (addBtn) {
+    const p = state.products.find((x) => x.id === addBtn.dataset.add);
+    if (p && !p.outOfStock) addToBag(p, p.sizes.length ? p.sizes[0] : null);
+    return;
+  }
+  const cardEl = event.target.closest("[data-open]");
+  if (cardEl) { openProduct(cardEl.dataset.open); return; }
   const thumb = event.target.closest("[data-thumb]");
   if (thumb) {
-    modalImageIdx = Number(thumb.dataset.thumb);
-    renderModalImage();
+    detail.imageIdx = Number(thumb.dataset.thumb);
+    const p = detail.product;
+    const img = $("#detailMainImg");
+    if (img) img.src = p.images[detail.imageIdx];
+    const counter = $("#detailCounter");
+    if (counter) counter.textContent = `${detail.imageIdx + 1}/${p.images.length}`;
+    document.querySelectorAll(".detail-thumb").forEach((t, i) =>
+      t.classList.toggle("active", i === detail.imageIdx));
+    return;
   }
-});
-$("#modalShare").addEventListener("click", async () => {
-  if (!modalProduct) return;
-  const shareData = {
-    title: modalProduct.name,
-    text: `${modalProduct.name} — ${money(modalPrice())} | রুপাই শপ`,
-    url: location.origin + location.pathname,
-  };
-  if (navigator.share) {
-    try {
-      await navigator.share(shareData);
-    } catch {
-      /* user cancelled the share sheet */
+  const sizeBtn = event.target.closest("[data-size]");
+  if (sizeBtn) {
+    detail.size = sizeBtn.dataset.size;
+    document.querySelectorAll("#detailSizes .size-chip").forEach((b) =>
+      b.classList.toggle("active", b.dataset.size === detail.size));
+    const priceBox = $("#detailPrice");
+    if (priceBox) {
+      const p = detail.product;
+      priceBox.innerHTML = `<span class="current-price">${money(detailPrice())}</span>${p.old ? `<span class="old-price">${money(p.old)}</span><span class="discount">${p.discount}% OFF</span>` : ""}`;
     }
-  } else if (navigator.clipboard) {
-    try {
-      await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
-      toast("প্রোডাক্টের লিংক কপি হয়েছে।");
-    } catch {
-      toast("শেয়ার করা যায়নি।");
-    }
+    return;
   }
-});
-$("#productModal").addEventListener("click", (event) => {
-  if (event.target.id === "productModal") closeProduct();
-});
-$("#modalAdd").addEventListener("click", () => {
-  if (modalProduct && !modalProduct.outOfStock) {
-    addToBag(modalProduct, modalSize);
-    closeProduct();
+  const qtyBtn = event.target.closest("[data-qty]");
+  if (qtyBtn) {
+    const p = detail.product;
+    const max = p.stock !== null && p.stock > 0 ? Math.min(p.stock, 10) : 10;
+    detail.qty = Math.min(max, Math.max(1, detail.qty + Number(qtyBtn.dataset.qty)));
+    const qtyEl = $("#detailQty");
+    if (qtyEl) qtyEl.textContent = detail.qty;
+    return;
+  }
+  if (event.target.closest("#detailAdd")) {
+    addToBag(detail.product, detail.size, detail.qty);
     openBag();
+    return;
+  }
+  if (event.target.closest("#detailShare")) {
+    const p = detail.product;
+    const shareData = {
+      title: p.name,
+      text: `${p.name} — ${money(detailPrice())} | রুপাই শপ`,
+      url: productUrl(p),
+    };
+    if (navigator.share) {
+      try { await navigator.share(shareData); } catch { /* user cancelled the share sheet */ }
+    } else if (navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+        toast("প্রোডাক্টের লিংক কপি হয়েছে।");
+      } catch {
+        toast("শেয়ার করা যায়নি।");
+      }
+    }
   }
 });
 
@@ -653,7 +709,6 @@ $("#searchClose").addEventListener("click", closeSearch);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     if ($("#searchControl").classList.contains("open")) closeSearch();
-    if ($("#productModal").classList.contains("open")) closeProduct();
     if ($("#bagDrawer").classList.contains("open")) closeBag();
   }
 });
@@ -673,3 +728,4 @@ function toast(message) {
 
 refreshBagCount();
 loadProducts();
+window.addEventListener("hashchange", route);

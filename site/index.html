@@ -125,6 +125,11 @@
       <div class="more-row"><span id="productCount"></span><button id="moreBtn" class="text-btn">আরও দেখুন ↓</button></div>
     </section>
 
+    <!-- Product detail page: filled by app.js when a product is opened
+         (#/product/<id>). Hidden until then; the shop sections hide while
+         a detail page is open. -->
+    <section class="section product-detail" id="productDetail"></section>
+
     <section class="section delivery-section" id="delivery">
       <div class="section-title"><div><p class="eyebrow">DELIVERY INFO</p><h2>ডেলিভারি <em>তথ্য</em></h2></div><p>ক্যাশ অন ডেলিভারি — পণ্য দেখে টাকা দিন</p></div>
       <div class="delivery-grid">
@@ -160,28 +165,6 @@
       <p class="bag-note">অনলাইন অর্ডার শীঘ্রই আসছে। আপাতত আপনার ব্যাগ এই ব্রাউজারে সংরক্ষিত থাকছে।</p>
     </div>
   </aside>
-
-  <div class="modal" id="productModal" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <button id="modalClose" class="modal-close" aria-label="বন্ধ করুন">×</button>
-      <div class="modal-image" id="modalImage"></div>
-      <div class="modal-body">
-        <div class="product-category" id="modalCategory"></div>
-        <h3 id="modalName"></h3>
-        <div class="prices" id="modalPrice"></div>
-        <p class="modal-desc" id="modalDesc"></p>
-        <div class="modal-meta">
-          <span class="modal-stock" id="modalStock"></span>
-          <span id="modalSold"></span>
-          <span id="modalVideo"></span>
-        </div>
-        <div class="modal-sizes" id="modalSizes"></div>
-        <div class="modal-colors" id="modalColors"></div>
-        <button id="modalAdd" class="primary modal-add">ব্যাগে যোগ করুন +</button>
-        <button id="modalShare" class="text-btn modal-share" type="button">শেয়ার করুন ↗</button>
-      </div>
-    </div>
-  </div>
 
   <div class="toast" id="toast" role="status"></div>
   <script src="app.js"></script>
