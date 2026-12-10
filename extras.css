@@ -606,3 +606,60 @@ body.detail-open main > section#productDetail {
   color: var(--muted);
   margin: -8px 0 16px;
 }
+
+/* Detail-page accordions (like Shadamon's product page): Description and
+   Return / Exchange / Cancellation Policy, click to expand. */
+.detail-accordions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.detail-acc {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.detail-acc summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.detail-acc summary::-webkit-details-marker {
+  display: none;
+}
+.detail-acc summary::after {
+  content: "⌄";
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+}
+.detail-acc[open] summary::after {
+  content: "⌃";
+}
+.detail-acc-body {
+  padding: 0 14px 14px;
+  font-size: 12px;
+  line-height: 2;
+  color: #5c4f53;
+}
+.detail-acc-body p {
+  margin: 0 0 8px;
+}
+.detail-acc-body p:last-child {
+  margin-bottom: 0;
+}
+.detail-acc-body ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+.detail-acc-body li {
+  margin-bottom: 4px;
+}

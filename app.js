@@ -338,6 +338,33 @@ function detailPrice() {
   return p.current;
 }
 
+// Return / exchange / cancellation policy shown on every product page.
+// Follows the supplier's published terms (terms-and-conditions page, read
+// 10 Dec 2026) — no supplier contact numbers are shown.
+const POLICY_HTML = `
+  <p><strong>রিটার্ন:</strong></p>
+  <ul>
+    <li>ডেলিভারির সময় পণ্য যাচাই করে গ্রহণ করুন।</li>
+    <li>পছন্দ না হলে ডেলিভারি চার্জ দিয়ে তাৎক্ষণিক রিটার্ন করা যাবে।</li>
+    <li>শুধু পছন্দ না হওয়ার কারণে রিফান্ড প্রযোজ্য নয়।</li>
+  </ul>
+  <p><strong>ক্ষতিগ্রস্ত বা ভুল পণ্য:</strong></p>
+  <ul>
+    <li>ভুল পণ্য, ছেঁড়া, ক্ষতিগ্রস্ত বা ভুল সাইজের পণ্য পেলে ৭ দিনের মধ্যে আমাদের সাথে যোগাযোগ করুন।</li>
+    <li>যাচাই হলে আমাদের খরচে পণ্যটি পরিবর্তন করে দেওয়া হবে।</li>
+  </ul>
+  <p><strong>এক্সচেঞ্জ:</strong></p>
+  <ul>
+    <li>অন্য পণ্যের সাথে এক্সচেঞ্জ করা যাবে।</li>
+    <li>এক্সচেঞ্জের ক্ষেত্রে ডেলিভারি চার্জ প্রযোজ্য হতে পারে।</li>
+    <li>রিফান্ড সুবিধা নেই।</li>
+  </ul>
+  <p><strong>ক্যানসেলেশন:</strong></p>
+  <ul>
+    <li>শিপিংয়ের আগে অর্ডার বাতিল করা যাবে।</li>
+    <li>শিপিংয়ের পর বাতিল করলে ডেলিভারি চার্জ প্রযোজ্য হবে।</li>
+  </ul>`;
+
 function renderDetail() {
   const p = detail.product;
   const host = $("#productDetail");
@@ -379,7 +406,16 @@ function renderDetail() {
           ${p.sold > 0 ? `<span>${p.sold.toLocaleString("en-BD")}টি বিক্রি হয়েছে</span>` : ""}
           ${p.video ? `<span><a href="${esc(p.video)}" target="_blank" rel="noopener">ভিডিও দেখুন ↗</a></span>` : ""}
         </div>
-        <p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p>
+        <div class="detail-accordions">
+          <details class="detail-acc">
+            <summary>📄 বিবরণ</summary>
+            <div class="detail-acc-body"><p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p></div>
+          </details>
+          <details class="detail-acc">
+            <summary>🔄 Return, Exchange &amp; Cancellation Policy</summary>
+            <div class="detail-acc-body">${POLICY_HTML}</div>
+          </details>
+        </div>
         ${p.sizes.length
           ? `<div class="modal-sizes" id="detailSizes"><span class="modal-label">সাইজ:</span>${p.sizes
               .map((s) => `<button class="size-chip${s === detail.size ? " active" : ""}" data-size="${esc(s)}">${esc(s)}</button>`)
