@@ -851,3 +851,111 @@ body.detail-open .topline {
   .row-cards .product-card { flex-basis: 160px; }
   .row-arrow { top: 106px; }
 }
+
+/* SEARCH (Dec 2026): when a search scrolls the results into view, keep the
+   products section clear of the sticky header. */
+#products {
+  scroll-margin-top: 90px;
+}
+
+/* PRODUCT HIGHLIGHT / বিবরণ sections (Dec 2026) — like Shadamon's product
+   page: the highlight is a short, clean block under its heading, then the
+   size chart, then fabric / checklist / care sections. All text comes from
+   the product's own API description; nothing is invented. */
+.desc-highlight {
+  background: #fdf6f6;
+  border: 1px solid #f3e2e6;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.desc-highlight h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--wine);
+}
+.desc-highlight p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--ink);
+}
+.desc-highlight p:last-child {
+  margin-bottom: 0;
+}
+.desc-section {
+  margin-bottom: 16px;
+}
+.desc-section h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.desc-section p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.9;
+  color: #5c4f53;
+}
+.detail-acc-body ul.desc-check {
+  list-style: none;
+  margin: 0 0 10px;
+  padding-left: 0;
+}
+.detail-acc-body ul.desc-check li {
+  position: relative;
+  padding-left: 22px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--ink);
+}
+.detail-acc-body ul.desc-check li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #1e8e3e;
+  font-weight: 700;
+}
+.desc-footer {
+  text-align: center;
+  font-size: 12px;
+  color: var(--wine);
+  margin: 18px 0 4px;
+}
+
+/* LOAD MORE (Dec 2026): "আরও দেখুন" was a small underlined text link that
+   first-time visitors missed at the end of the list. Big centred burgundy
+   button instead, with clear space above it. */
+.more-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 34px;
+}
+#moreBtn {
+  display: inline-block;
+  background: var(--wine);
+  color: #fff;
+  border: 0;
+  border-bottom: 0;
+  border-radius: 999px;
+  padding: 15px 42px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(134, 24, 48, 0.25);
+  transition: background 0.2s, transform 0.15s;
+}
+#moreBtn:hover {
+  background: var(--wine-dark);
+}
+#moreBtn:active {
+  transform: scale(0.98);
+}
+#moreBtn[hidden] {
+  display: none;
+}
