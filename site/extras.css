@@ -376,7 +376,10 @@
   overflow-x: auto;
   background: #fff;
 }
-.modal-thumb {
+/* NOTE: the selector must stay this specific — the older ".modal-image img"
+   rule (width/height 100%) beats a plain ".modal-thumb" selector, which made
+   every thumbnail render full-size like a second main photo. */
+.modal-image .modal-thumbs img.modal-thumb {
   width: 56px;
   height: 56px;
   object-fit: cover;
