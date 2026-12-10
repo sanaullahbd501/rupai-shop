@@ -345,6 +345,12 @@ function renderDetail() {
   const related = state.products
     .filter((x) => x.id !== p.id && x.category === p.category)
     .slice(0, 8);
+  // Popular products: best sellers by sold count, skipping the current
+  // product and anything already shown under related products.
+  const popular = state.products
+    .filter((x) => x.id !== p.id && !related.some((r) => r.id === x.id))
+    .sort((a, b) => b.sold - a.sold)
+    .slice(0, 8);
   host.innerHTML = `
     <nav class="detail-crumb"><a href="#products">← সব প্রোডাক্ট</a><span> / </span><span>${esc(CATEGORY_LABELS[p.category] || p.categoryLabel || "")}</span></nav>
     <div class="detail-grid">
@@ -401,6 +407,9 @@ function renderDetail() {
     </div>
     ${related.length
       ? `<div class="detail-related"><h2>সম্পর্কিত পণ্য</h2><div class="product-grid">${related.map(card).join("")}</div></div>`
+      : ""}
+    ${popular.length
+      ? `<div class="detail-related"><h2>🔥 জনপ্রিয় পণ্য</h2><p class="detail-sub">সবচেয়ে বেশি বিক্রি হওয়া পণ্য</p><div class="product-grid">${popular.map(card).join("")}</div></div>`
       : ""}`;
 }
 

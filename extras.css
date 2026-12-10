@@ -600,3 +600,9 @@ body.detail-open main > section#productDetail {
     font-size: 19px;
   }
 }
+
+.detail-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin: -8px 0 16px;
+}
