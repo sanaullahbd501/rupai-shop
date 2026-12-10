@@ -23,3 +23,12 @@
  .header:has(.search-control.open){z-index:120}
 }
 @media(prefers-reduced-motion:reduce){.search-form,.search-control .search-btn{transition:none}}
+
+/* Hide the browser's native clear (x) button inside the search field.
+   Chrome/Safari/Edge draw their own grey x for type="search" as soon as
+   text is typed, next to our custom #searchClose x — so two x buttons
+   appeared side by side while typing. One button only: #searchClose,
+   which clears the text and restores the full product list. */
+.search-form input::-webkit-search-cancel-button,
+.search-form input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.search-form input::-ms-clear{display:none}
