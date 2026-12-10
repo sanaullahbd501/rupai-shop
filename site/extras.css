@@ -538,7 +538,7 @@ body.detail-open main > section#productDetail {
 .detail-main img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
   display: block;
   background: #fdf6f6;
