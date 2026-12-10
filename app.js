@@ -3,14 +3,14 @@
 //
 // Product source: the live Shadamon Partner API, reached through our own
 // Cloudflare Worker (server-side, the API key never reaches the browser).
-//   NEW_API_URL     -> new Worker (worker/worker.js) — live Partner API data
-//   LEGACY_API_URL  -> old Worker, temporary fallback ONLY until the new
-//                      Worker is deployed. It is stale (Oct 2026) and leaks
-//                      reseller_price, so it must be deleted after deploy.
-// The browser NEVER sees wholesale_price / profit / reseller_price.
+//   NEW_API_URL     -> rupai-api Worker — live Partner API data + KV fallback
+//                      (deployed 10 Dec 2026 by pasting worker.js in the
+//                      Cloudflare dashboard; the key lives in the Worker secret).
+//   LEGACY_API_URL  -> rupai-shop-api Worker name, kept as a fallback in case
+//                      the Worker is later deployed under that name too.
 
-const NEW_API_URL = "https://rupai-shop-api.rupaishopbd.workers.dev/products";
-const LEGACY_API_URL = "https://rupai-api.rupaishopbd.workers.dev/products";
+const NEW_API_URL = "https://rupai-api.rupaishopbd.workers.dev/products";
+const LEGACY_API_URL = "https://rupai-shop-api.rupaishopbd.workers.dev/products";
 
 const state = {
   products: [],
@@ -35,11 +35,28 @@ function esc(s) {
   }[c]));
 }
 
+// "সাদামন শপ" is the supplier's name in the Partner API data — on Rupai's
+// own site every mention becomes "রুপাই শপ".
+function rebrand(text) {
+  return String(text ?? "")
+    .replace(/সাদামন শপ/g, "রুপাই শপ")
+    .replace(/সাদামন/g, "রুপাই")
+    .replace(/Shadamon Shop/g, "Rupai Shop")
+    .replace(/Shadamon/g, "Rupai");
+}
+
 // Strip ALL html from Partner API descriptions (they contain markup) and
 // return plain text. Safe: we only ever read textContent.
 function plainText(html) {
   const div = document.createElement("div");
   div.innerHTML = String(html ?? "");
+  // The supplier description carries a size-chart table. Its numbers collapse
+  // into a jumbled run of text once the tags are stripped, while sizes are
+  // already shown as real buttons — so drop the table and its heading here.
+  div.querySelectorAll("table").forEach((t) => t.remove());
+  div.querySelectorAll("h1,h2,h3,h4,h5,h6").forEach((h) => {
+    if (/সাইজ চার্ট|size chart/i.test(h.textContent || "")) h.remove();
+  });
   return (div.textContent || "").replace(/\s+/g, " ").trim();
 }
 
@@ -80,7 +97,7 @@ function normalize(p) {
   const old = isPartner
     ? Number(p.compare_at_price ?? 0)
     : Number(p.price ?? 0);
-  const name = p.name_bn || p.name || "প্রোডাক্ট";
+  const name = rebrand(p.name_bn || p.name || "প্রোডাক্ট");
   const images = Array.isArray(p.images)
     ? p.images.filter((x) => typeof x === "string" && /^https?:\/\//i.test(x))
     : [];
@@ -110,7 +127,8 @@ function normalize(p) {
     ...p,
     id: String(p.id ?? p.slug ?? name),
     name,
-    description: plainText(p.description_bn || p.description || ""),
+    name_bn: name,
+    description: rebrand(plainText(p.description_bn || p.description || "")),
     current,
     old: old > current ? old : null,
     discount: old > current ? Math.round(((old - current) / old) * 100) : 0,
@@ -168,21 +186,32 @@ function card(p) {
 function renderHeroProducts() {
   const host = document.querySelector("#heroProductCollage");
   if (!host) return;
-  const featured = state.products
-    .filter((p) => p.available && !p.outOfStock && Array.isArray(p.images) && p.images.length)
-    .slice(0, 4);
-  if (!featured.length) return; // keep the RUPAI placeholder already in the HTML
-  host.innerHTML = featured
-    .map((p) => {
-      const image = p.images[0];
-      const discount = p.discount > 0 ? `<span class="hero-product-discount">-${p.discount}%</span>` : "";
-      const oldPrice = p.old && p.old > p.current ? `<del>${money(p.old)}</del>` : "";
-      return `
-        <article class="hero-product-card" data-open="${esc(p.id)}">
-          <img src="${esc(image)}" alt="${esc(p.name)}" loading="eager" onerror="this.style.display='none'">
-          ${discount}
-          <div class="hero-product-price"><span>${money(p.current)}</span>${oldPrice}</div>
-        </article>`;
+  const pool = state.products.filter(
+    (p) => p.available && !p.outOfStock && Array.isArray(p.images) && p.images.length,
+  );
+  if (!pool.length) return; // keep the RUPAI placeholder already in the HTML
+  // Three vertical sliders beside the hero copy (like Shadamon's hero):
+  // each column scrolls live products up/down one after another, showing
+  // different products. The set is duplicated so the loop has no jump.
+  const perCol = 6;
+  const cardHtml = (p) => {
+    const image = p.images[0];
+    const discount = p.discount > 0 ? `<span class="hero-product-discount">-${p.discount}%</span>` : "";
+    const oldPrice = p.old && p.old > p.current ? `<del>${money(p.old)}</del>` : "";
+    return `
+      <article class="hero-product-card" data-open="${esc(p.id)}">
+        <img src="${esc(image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none'">
+        ${discount}
+        <div class="hero-product-price"><span>${money(p.current)}</span>${oldPrice}</div>
+      </article>`;
+  };
+  host.classList.add("hero-slider");
+  host.innerHTML = [0, 1, 2]
+    .map((c) => {
+      const items = [];
+      for (let i = 0; i < perCol; i++) items.push(pool[(c * perCol + i) % pool.length]);
+      const set = items.map(cardHtml).join("");
+      return `<div class="hero-col hero-col-${c + 1}"><div class="hero-col-track">${set}${set}</div></div>`;
     })
     .join("");
 }
@@ -263,6 +292,7 @@ function render() {
 // ---- Product detail modal ---------------------------------------------------
 let modalProduct = null;
 let modalSize = null;
+let modalImageIdx = 0;
 
 function openProduct(id) {
   const p = state.products.find((x) => x.id === id);
@@ -282,13 +312,31 @@ function modalPrice() {
   return modalProduct.current;
 }
 
+function renderModalImage() {
+  const p = modalProduct;
+  if (!p) return;
+  const host = $("#modalImage");
+  if (!p.images.length) {
+    host.innerHTML = `<div class="sample-art"><span>RUPAI</span></div>`;
+    return;
+  }
+  // The Partner API gives 2–18 photos per product — show them all as a
+  // gallery instead of only the first photo.
+  const main = p.images[Math.min(modalImageIdx, p.images.length - 1)];
+  host.innerHTML =
+    `<img class="modal-main-img" src="${esc(main)}" alt="${esc(p.name)}" onerror="this.style.display='none'">` +
+    (p.images.length > 1
+      ? `<div class="modal-thumbs">${p.images
+          .map((src, i) => `<img class="modal-thumb${i === modalImageIdx ? " active" : ""}" data-thumb="${i}" src="${esc(src)}" alt="">`)
+          .join("")}</div>`
+      : "");
+}
+
 function fillModal() {
   const p = modalProduct;
   if (!p) return;
-  const image = p.images[0];
-  $("#modalImage").innerHTML = image
-    ? `<img src="${esc(image)}" alt="${esc(p.name)}" onerror="this.style.display='none'">`
-    : `<div class="sample-art"><span>RUPAI</span></div>`;
+  modalImageIdx = 0;
+  renderModalImage();
   $("#modalCategory").textContent = CATEGORY_LABELS[p.category] || p.categoryLabel || "";
   $("#modalName").textContent = p.name;
   $("#modalDesc").textContent = p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।";
@@ -450,15 +498,13 @@ async function loadProducts() {
     }
   }
 
-  state.products = raw.map(normalize);
+  // Only products actually in stock are shown — no "stock out" items, so the
+  // count on the page always matches the products on display.
+  state.products = raw.map(normalize).filter((p) => p.available && !p.outOfStock);
   renderHeroProducts();
   buildFilterChips();
   state.visible = 10;
-  const liveCount = state.products.filter((p) => p.available).length;
-  $("#apiStatus").textContent =
-    state.feed === "new"
-      ? `লাইভ ক্যাটালগ · ${liveCount}টি প্রোডাক্ট`
-      : `লাইভ ক্যাটালগ · ${liveCount}টি প্রোডাক্ট (পুরনো ফিড — নতুন ফিড শীঘ্রই আসছে)`;
+  $("#apiStatus").textContent = `লাইভ ক্যাটালগ · ${state.products.length}টি প্রোডাক্ট`;
   render();
 }
 
@@ -502,6 +548,35 @@ document.querySelector("#heroProductCollage").addEventListener("click", (event) 
 });
 
 $("#modalClose").addEventListener("click", closeProduct);
+$("#modalImage").addEventListener("click", (event) => {
+  const thumb = event.target.closest("[data-thumb]");
+  if (thumb) {
+    modalImageIdx = Number(thumb.dataset.thumb);
+    renderModalImage();
+  }
+});
+$("#modalShare").addEventListener("click", async () => {
+  if (!modalProduct) return;
+  const shareData = {
+    title: modalProduct.name,
+    text: `${modalProduct.name} — ${money(modalPrice())} | রুপাই শপ`,
+    url: location.origin + location.pathname,
+  };
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+    } catch {
+      /* user cancelled the share sheet */
+    }
+  } else if (navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+      toast("প্রোডাক্টের লিংক কপি হয়েছে।");
+    } catch {
+      toast("শেয়ার করা যায়নি।");
+    }
+  }
+});
 $("#productModal").addEventListener("click", (event) => {
   if (event.target.id === "productModal") closeProduct();
 });

@@ -186,21 +186,32 @@ function card(p) {
 function renderHeroProducts() {
   const host = document.querySelector("#heroProductCollage");
   if (!host) return;
-  const featured = state.products
-    .filter((p) => p.available && !p.outOfStock && Array.isArray(p.images) && p.images.length)
-    .slice(0, 4);
-  if (!featured.length) return; // keep the RUPAI placeholder already in the HTML
-  host.innerHTML = featured
-    .map((p) => {
-      const image = p.images[0];
-      const discount = p.discount > 0 ? `<span class="hero-product-discount">-${p.discount}%</span>` : "";
-      const oldPrice = p.old && p.old > p.current ? `<del>${money(p.old)}</del>` : "";
-      return `
-        <article class="hero-product-card" data-open="${esc(p.id)}">
-          <img src="${esc(image)}" alt="${esc(p.name)}" loading="eager" onerror="this.style.display='none'">
-          ${discount}
-          <div class="hero-product-price"><span>${money(p.current)}</span>${oldPrice}</div>
-        </article>`;
+  const pool = state.products.filter(
+    (p) => p.available && !p.outOfStock && Array.isArray(p.images) && p.images.length,
+  );
+  if (!pool.length) return; // keep the RUPAI placeholder already in the HTML
+  // Three vertical sliders beside the hero copy (like Shadamon's hero):
+  // each column scrolls live products up/down one after another, showing
+  // different products. The set is duplicated so the loop has no jump.
+  const perCol = 6;
+  const cardHtml = (p) => {
+    const image = p.images[0];
+    const discount = p.discount > 0 ? `<span class="hero-product-discount">-${p.discount}%</span>` : "";
+    const oldPrice = p.old && p.old > p.current ? `<del>${money(p.old)}</del>` : "";
+    return `
+      <article class="hero-product-card" data-open="${esc(p.id)}">
+        <img src="${esc(image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none'">
+        ${discount}
+        <div class="hero-product-price"><span>${money(p.current)}</span>${oldPrice}</div>
+      </article>`;
+  };
+  host.classList.add("hero-slider");
+  host.innerHTML = [0, 1, 2]
+    .map((c) => {
+      const items = [];
+      for (let i = 0; i < perCol; i++) items.push(pool[(c * perCol + i) % pool.length]);
+      const set = items.map(cardHtml).join("");
+      return `<div class="hero-col hero-col-${c + 1}"><div class="hero-col-track">${set}${set}</div></div>`;
     })
     .join("");
 }
