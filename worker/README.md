@@ -17,7 +17,18 @@ is live.**
 - `wholesale_price`, `profit` and `reseller_price` are stripped here and can
   never reach a visitor.
 - Full-catalogue responses are cached at the edge for 15 minutes (the sync
-  interval the Partner API docs recommend). `?updated_since=<server_time>`
+  interval the Partner API docs recommend).
+- **KV fallback (Sana bhai's rule): products must never disappear if the API
+  faults.** Every successful fetch also saves the sanitized catalog to KV
+  (`PRODUCTS_CACHE` binding, key `shadamon-products-v3`). Until fresh data
+  arrives, `/products` keeps serving that last good KV catalog with
+  `stale: true` and its `lastSuccessAt`. A cron trigger every 10 minutes
+  refreshes KV in the background. The old `shadamon-products-v2` key held raw
+  data including `reseller_price` — this code never reads it and deletes it
+  on the first successful refresh. Pasting this code into the existing
+  `rupai-api` Worker in the dashboard keeps its KV binding and cron trigger,
+  so no dashboard change is needed beyond the paste.
+- `?updated_since=<server_time>`
   returns only changed products.
 
 ## Endpoints

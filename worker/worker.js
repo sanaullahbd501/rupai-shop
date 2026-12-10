@@ -7,19 +7,41 @@
 //   fields to the browser. Wholesale / reseller cost and profit are stripped
 //   here and can never reach a visitor.
 //
+// KV fallback (Sana bhai's rule): products must NEVER disappear from the
+//   website just because the Partner API faults. So every successful fetch
+//   also saves the SANITIZED catalogue (public fields only — never
+//   wholesale_price / profit / reseller_price) into KV under
+//   `shadamon-products-v3`. Until fresh data arrives, /products keeps
+//   serving that last good KV catalog with `stale: true` and the
+//   `lastSuccessAt` time it was saved. A cron trigger (every 10 minutes)
+//   refreshes KV in the background, so the site survives even a long API
+//   outage. The old `shadamon-products-v2` key held RAW data including
+//   reseller_price — this code never reads it, and deletes it on the first
+//   successful refresh.
+//
+//   KV binding needed: PRODUCTS_CACHE (namespace RUPAI_PRODUCTS_CACHE).
+//   Cron trigger needed: */10 * * * * (already set on the rupai-api Worker;
+//   Quick Edit in the dashboard keeps both, so pasting this code is enough).
+//
 // Deploy (needs Sana bhai's Cloudflare account — see README.md in this folder):
 //   1. npx wrangler login
 //   2. npx wrangler secret put SHADAMON_API_KEY   (paste the sdm_live_... key)
 //   3. npx wrangler deploy
 //
 // Endpoints (all GET, public catalogue only):
-//   /products                -> { success, products, count, lastSuccessAt, server_time }
+//   /products                -> { success, products, count, lastSuccessAt, server_time, stale }
 //   /products?updated_since= -> only products changed since that server_time
-//   /products/<id>           -> { success, product }
+//   /products/<id>           -> { success, product, stale? }
 //   /health                  -> { ok, updated_at }
 
 const PARTNER_BASE =
   "https://api.shadamonshop.com/functions/v1/partner-api";
+
+// KV key for the sanitized fallback catalog. Deliberately NOT v2: the old
+// v2 key holds raw supplier data including reseller_price and must never
+// be served again.
+const KV_KEY = "shadamon-products-v3";
+const OLD_KV_KEY = "shadamon-products-v2";
 
 // Fields a visitor is allowed to see. Everything else the Partner API
 // returns (wholesale_price, profit, reseller internals) is dropped.
@@ -130,7 +152,61 @@ async function fetchAllProducts(env, updatedSince) {
   return { products, serverTime };
 }
 
+// ---- KV fallback ----------------------------------------------------------
+// Read the last good SANITIZED catalog from KV. Returns null when there is
+// no KV binding, no saved catalog, or the saved data is unusable — never
+// throws, so a KV problem can never take the site down by itself.
+async function readCachedCatalog(env) {
+  if (!env.PRODUCTS_CACHE) return null;
+  try {
+    const saved = await env.PRODUCTS_CACHE.get(KV_KEY, "json");
+    if (!saved || !Array.isArray(saved.products) || saved.products.length === 0) {
+      return null;
+    }
+    return saved; // { products, lastSuccessAt, server_time }
+  } catch {
+    return null;
+  }
+}
+
+// Save a fresh sanitized catalog to KV, so it survives the next API outage.
+// Also deletes the old raw v2 key (which exposed reseller_price) once.
+async function writeCachedCatalog(env, products, serverTime) {
+  if (!env.PRODUCTS_CACHE) return;
+  const body = {
+    products,
+    lastSuccessAt: new Date().toISOString(),
+    server_time: serverTime ?? null,
+  };
+  await env.PRODUCTS_CACHE.put(KV_KEY, JSON.stringify(body));
+  try {
+    await env.PRODUCTS_CACHE.delete(OLD_KV_KEY);
+  } catch {
+    // Old key may already be gone; never fail the save over it.
+  }
+}
+
+// Fetch live, sanitize, and save to KV. Returns { products, serverTime }.
+async function refreshCatalog(env) {
+  const { products, serverTime } = await fetchAllProducts(env);
+  const clean = products.map(sanitizeProduct).filter(Boolean);
+  if (clean.length === 0) throw new Error("Partner API returned no products");
+  await writeCachedCatalog(env, clean, serverTime);
+  return { products: clean, serverTime };
+}
+
 export default {
+  // Cron trigger (*/10 * * * *): refresh the KV catalog in the background.
+  // If the API is down, the old KV catalog simply stays — the site keeps
+  // serving it until fresh data arrives.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      refreshCatalog(env).catch((err) => {
+        console.log("KV refresh failed, keeping last good catalog:", err.message);
+      }),
+    );
+  },
+
   async fetch(request, env, ctx) {
     try {
       if (request.method === "OPTIONS") {
@@ -149,20 +225,42 @@ export default {
       const url = new URL(request.url);
 
       if (url.pathname === "/health") {
-        return json({ ok: true, updated_at: new Date().toISOString() });
+        const cached = await readCachedCatalog(env);
+        return json({
+          ok: true,
+          updated_at: new Date().toISOString(),
+          catalog_last_success: cached ? cached.lastSuccessAt : null,
+          catalog_count: cached ? cached.products.length : 0,
+        });
       }
 
-      // Single product: /products/<id>
+      // Single product: /products/<id> — live first, KV fallback on failure.
       const single = url.pathname.match(/^\/products\/([^/]+)$/);
       if (single) {
         const id = decodeURIComponent(single[1]);
-        const data = await partnerFetch(
-          env,
-          `/products/${encodeURIComponent(id)}`,
-        );
-        const product = sanitizeProduct(data.product ?? data);
-        if (!product) return json({ success: false, error: "Not found" }, 404);
-        return json({ success: true, product });
+        try {
+          const data = await partnerFetch(
+            env,
+            `/products/${encodeURIComponent(id)}`,
+          );
+          const product = sanitizeProduct(data.product ?? data);
+          if (!product) return json({ success: false, error: "Not found" }, 404);
+          return json({ success: true, product, stale: false });
+        } catch {
+          const cached = await readCachedCatalog(env);
+          const product = cached
+            ? cached.products.find((p) => String(p.id) === id)
+            : null;
+          if (!product) {
+            return json({ success: false, error: "Not found" }, 404);
+          }
+          return json({
+            success: true,
+            product,
+            stale: true,
+            catalog_last_success: cached.lastSuccessAt,
+          });
+        }
       }
 
       if (url.pathname === "/products" || url.pathname === "/") {
@@ -179,31 +277,50 @@ export default {
           if (cached) return cached;
         }
 
-        const { products, serverTime } = await fetchAllProducts(env, updatedSince);
-        const clean = products.map(sanitizeProduct).filter(Boolean);
-        const body = {
-          success: true,
-          products: clean,
-          count: clean.length,
-          lastSuccessAt: new Date().toISOString(),
-          server_time: serverTime,
-        };
-        const response = json(body);
-        if (!updatedSince) {
-          ctx.waitUntil(
-            cache.put(
-              cacheKey,
-              new Response(JSON.stringify(body), {
-                headers: {
-                  "Content-Type": "application/json",
-                  ...corsHeaders(),
-                  "Cache-Control": `public, max-age=${CACHE_TTL_SECONDS}`,
-                },
-              }),
-            ),
-          );
+        // Live fetch. On success: save the sanitized catalog to KV and
+        // serve it fresh. On failure: keep showing the last good KV
+        // catalog until fresh data arrives — never an empty site.
+        try {
+          const { products, serverTime } = await refreshCatalog(env);
+          const body = {
+            success: true,
+            products,
+            count: products.length,
+            lastSuccessAt: new Date().toISOString(),
+            server_time: serverTime,
+            stale: false,
+          };
+          const response = json(body);
+          if (!updatedSince) {
+            ctx.waitUntil(
+              cache.put(
+                cacheKey,
+                new Response(JSON.stringify(body), {
+                  headers: {
+                    "Content-Type": "application/json",
+                    ...corsHeaders(),
+                    "Cache-Control": `public, max-age=${CACHE_TTL_SECONDS}`,
+                  },
+                }),
+              ),
+            );
+          }
+          return response;
+        } catch (liveErr) {
+          const cached = await readCachedCatalog(env);
+          if (cached) {
+            return json({
+              success: true,
+              products: cached.products,
+              count: cached.products.length,
+              lastSuccessAt: cached.lastSuccessAt,
+              server_time: cached.server_time,
+              stale: true,
+            });
+          }
+          // No live data AND no saved catalog yet: nothing safe to show.
+          throw liveErr;
         }
-        return response;
       }
 
       return json({ success: false, error: "Not found" }, 404);
