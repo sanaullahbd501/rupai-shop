@@ -25,6 +25,20 @@ const $ = (s) => document.querySelector(s);
 const money = (n) => "৳" + Number(n || 0).toLocaleString("en-BD");
 const BAG_KEY = "rupai-bag-v1";
 
+// Search speed: the catalog is empty until the Worker feed arrives, and the
+// Worker /products call takes ~6s (TTFB — it re-syncs from the supplier on
+// each call, while /health answers in ~0.3s). Until then search has nothing
+// to search. catalogReady tracks whether products are on screen at all.
+let catalogReady = false;
+
+// Trimmed catalog cache: the full feed is ~5.6MB (mostly long descriptions),
+// but the fields search + grid need are only ~150KB. Keep that in this
+// browser for 30 minutes so repeat visits render instantly and search works
+// right away; a fresh copy still loads in the background.
+const CATALOG_CACHE_KEY = "rupai-catalog-lite-v1";
+const CATALOG_CACHE_TTL = 30 * 60 * 1000;
+const LITE_FIELDS = ["id", "name", "name_bn", "category", "price", "compare_at_price", "images", "stock", "available", "sold_count", "colors", "sizes", "size_prices", "video_url", "is_new"];
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -126,6 +140,7 @@ function normalize(p) {
     ? Number(p.compare_at_price ?? 0)
     : Number(p.price ?? 0);
   const name = rebrand(p.name_bn || p.name || "প্রোডাক্ট");
+  const rawDesc = p.description_bn || p.description || "";
   const images = Array.isArray(p.images)
     ? p.images.filter((x) => typeof x === "string" && /^https?:\/\//i.test(x))
     : [];
@@ -156,7 +171,22 @@ function normalize(p) {
     id: String(p.id ?? p.slug ?? name),
     name,
     name_bn: name,
-    description: rebrand(plainText(p.description_bn || p.description || "")),
+    description: rebrand(plainText(rawDesc)),
+    // Precomputed once here (not on every keystroke): the lowercased text
+    // search matches against — name, category, description, colors, sizes,
+    // prices. Filtering 142 products then costs almost nothing.
+    searchText: [
+      name, p.name_bn || "", p.name || "", p.slug || "", p.id,
+      (p.category && (p.category.name_bn || p.category.name)) || "",
+      categoryKey(p), CATEGORY_LABELS[categoryKey(p)] || "",
+      rebrand(plainText(rawDesc)),
+      ...colors, ...sizes.map(String),
+      current, old, p.price, p.original_price, p.compare_at_price,
+    ].join(" ").toLocaleLowerCase("bn"),
+    // Structured description sections (Product Highlight, fabric, benefits,
+    // care) pulled from the supplier's own description HTML — used by the
+    // detail page বিবরণ accordion. Never invented; empty when absent.
+    descSections: extractDescSections(rawDesc),
     current,
     old: old > current ? old : null,
     discount: old > current ? Math.round(((old - current) / old) * 100) : 0,
@@ -174,6 +204,87 @@ function normalize(p) {
     video: typeof p.video_url === "string" && /^https?:\/\//i.test(p.video_url) ? p.video_url : "",
     sold: Number(p.sold_count ?? 0) || 0,
     isNew: !!p.is_new,
+  };
+}
+
+// The supplier description is structured HTML (Product Highlight, fabric,
+// benefits, care) — like Shadamon's own product page. plainText() flattens
+// it into one paragraph; pull the sections out instead so the detail page
+// can show them the same way: short highlight lines, then fabric /
+// checklist / care. All text comes from the product's own description;
+// nothing is invented. Tables are skipped here (size chart is separate).
+function extractDescSections(html) {
+  const div = document.createElement("div");
+  div.innerHTML = String(html ?? "");
+  div.querySelectorAll("table").forEach((t) => t.remove());
+  const sections = [];
+  let current = null;
+  const clean = (s) => rebrand(String(s || "").replace(/\s+/g, " ").trim());
+  const startSection = (title) => {
+    current = { title: clean(title), blocks: [] };
+    sections.push(current);
+    return current;
+  };
+  const addText = (el) => {
+    const text = clean(el.textContent);
+    if (!text) return;
+    if (!current) startSection("");
+    current.blocks.push({ type: "p", text });
+  };
+  const addList = (el) => {
+    const items = [...el.querySelectorAll("li")].map((li) => clean(li.textContent)).filter(Boolean);
+    if (!items.length) return;
+    if (!current) startSection("");
+    current.blocks.push({ type: "list", items });
+  };
+  const walk = (el) => {
+    for (const child of [...el.children]) {
+      const tag = child.tagName;
+      if (/^H[1-4]$/.test(tag)) {
+        if (/সাইজ চার্ট|size chart/i.test(child.textContent || "")) continue;
+        startSection(child.textContent);
+      } else if (tag === "P") addText(child);
+      else if (tag === "UL" || tag === "OL") {
+        // Some lists carry their own heading inside the <ul> (e.g. the
+        // "✅ কেন কিনবেন" checklist) — that heading starts a new section.
+        const heading = [...child.children].find((c) => /^H[1-4]$/.test(c.tagName));
+        if (heading) startSection(heading.textContent);
+        addList(child);
+      }
+      else if (tag === "DIV" || tag === "SECTION") {
+        if (child.classList.contains("sd-brand-footer")) {
+          const text = clean(child.textContent);
+          if (text) sections.push({ title: "", blocks: [{ type: "footer", text }] });
+        } else walk(child);
+      } else addText(child);
+    }
+  };
+  walk(div);
+  return sections.filter((s) => s.blocks.length);
+}
+
+// Split the detail-page description into the highlight block (shown first,
+// like Shadamon) and the rest (shown after the size chart).
+function descriptionParts(p) {
+  const sections = p.descSections || [];
+  const isHighlight = (s) => /হাইলাইট|highlight/i.test(s.title || "");
+  const highlight = sections.find(isHighlight);
+  const rest = sections.filter((s) => s !== highlight);
+  const renderBlocks = (blocks) => blocks.map((b) => {
+    if (b.type === "list") return `<ul class="desc-check">${b.items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+    if (b.type === "footer") return `<p class="desc-footer">${esc(b.text)}</p>`;
+    return `<p>${esc(b.text)}</p>`;
+  }).join("");
+  const renderSection = (s, cls) => `<div class="${cls}">${s.title ? `<h4>${esc(s.title)}</h4>` : ""}${renderBlocks(s.blocks)}</div>`;
+  if (!sections.length) {
+    return {
+      highlight: "",
+      rest: `<p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p>`,
+    };
+  }
+  return {
+    highlight: highlight ? renderSection(highlight, "desc-highlight") : "",
+    rest: rest.map((s) => renderSection(s, "desc-section")).join(""),
   };
 }
 
@@ -279,6 +390,15 @@ function buildFilterChips() {
 }
 
 function render() {
+  // Still waiting for the first catalog: say so instead of wrongly
+  // reporting "no product found" when there is simply nothing loaded yet.
+  if (!catalogReady) {
+    $("#productGrid").innerHTML = '<div class="empty">প্রোডাক্ট লোড হচ্ছে… সার্চ চলছে, একটু অপেক্ষা করুন।</div>';
+    $("#productCount").textContent = "লোড হচ্ছে…";
+    $("#moreBtn").hidden = true;
+    return;
+  }
+
   const query = state.query.trim().toLocaleLowerCase("bn");
   const aliases = {
     saree: ["শাড়ি", "শাড়ি", "saree", "sari"],
@@ -295,12 +415,7 @@ function render() {
     const categoryMatch =
       state.filter === "all" ||
       (state.filter === "new" ? p.isNew : p.category === state.filter);
-    const searchable = [
-      p.name, p.name_bn, p.slug, p.id, p.categoryLabel,
-      p.description, ...(p.colors || []), ...(p.sizes || []),
-      p.current, p.old, p.price, p.original_price, p.compare_at_price,
-    ].join(" ").toLocaleLowerCase("bn");
-    const queryMatch = !query || terms.some((term) => searchable.includes(term));
+    const queryMatch = !query || terms.some((term) => (p.searchText || "").includes(term));
     return categoryMatch && queryMatch;
   });
 
@@ -407,6 +522,7 @@ function renderDetail() {
     .filter((x) => x.id !== p.id && !related.some((r) => r.id === x.id))
     .sort((a, b) => b.sold - a.sold)
     .slice(0, 8);
+  const descParts = descriptionParts(p);
   host.innerHTML = `
     <nav class="detail-crumb"><a href="#products">← সব প্রোডাক্ট</a><span> / </span><span>${esc(CATEGORY_LABELS[p.category] || p.categoryLabel || "")}</span></nav>
     <div class="detail-grid">
@@ -456,7 +572,7 @@ function renderDetail() {
         <div class="detail-accordions">
           <details class="detail-acc">
             <summary>📄 বিবরণ</summary>
-            <div class="detail-acc-body"><p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p>${sizeChartHtml(p)}</div>
+            <div class="detail-acc-body">${descParts.highlight}${sizeChartHtml(p)}${descParts.rest}</div>
           </details>
           <details class="detail-acc">
             <summary>🔄 Return, Exchange &amp; Cancellation Policy</summary>
@@ -595,8 +711,50 @@ async function fetchFeed(url) {
   return result.products;
 }
 
+// ---- Catalog cache (search speed) -----------------------------------------
+function readCatalogCache() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CATALOG_CACHE_KEY) || "null");
+    if (!raw || !Array.isArray(raw.products) || !raw.products.length) return null;
+    if (Date.now() - (raw.at || 0) > CATALOG_CACHE_TTL) return null;
+    return raw.products;
+  } catch { return null; }
+}
+function saveCatalogCache(raw) {
+  try {
+    const lite = raw.map((p) => {
+      const q = {};
+      for (const k of LITE_FIELDS) if (p[k] !== undefined) q[k] = p[k];
+      return q;
+    });
+    localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({ at: Date.now(), products: lite }));
+  } catch { /* storage full / private mode — the fresh fetch still works */ }
+}
+
+function applyCatalog(raw, opts = {}) {
+  state.products = raw.map(normalize).filter((p) => p.available && !p.outOfStock);
+  renderHeroProducts();
+  buildFilterChips();
+  if (opts.first) state.visible = 10;
+  $("#apiStatus").textContent = `লাইভ ক্যাটালগ · ${state.products.length}টি প্রোডাক্ট`;
+  catalogReady = true;
+  render();
+  if (opts.first) route();
+  // A fresh catalog arrived while a product page is open: refresh that
+  // product's data (description, size chart) without losing the visitor's
+  // photo / size / quantity selection.
+  if (!opts.first && detail) {
+    const fresh = state.products.find((x) => x.id === detail.product.id);
+    if (fresh) { detail.product = fresh; renderDetail(); }
+  }
+}
+
 async function loadProducts() {
   $("#apiStatus").textContent = "আসল প্রোডাক্ট লোড হচ্ছে...";
+  // Fast start: a recent catalog saved in this browser renders instantly,
+  // so search works right away; a fresh copy still loads in the background.
+  const cached = readCatalogCache();
+  if (cached) applyCatalog(cached, { first: true, fromCache: true });
   let raw = null;
   try {
     raw = await fetchFeed(NEW_API_URL);
@@ -609,23 +767,20 @@ async function loadProducts() {
     } catch (legacyErr) {
       console.error("Product loading failed:", legacyErr);
       state.feed = "none";
-      $("#apiStatus").textContent = "প্রোডাক্ট লোড করা যায়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।";
-      $("#productGrid").innerHTML = '<div class="empty">এই মুহূর্তে প্রোডাক্ট লোড করা যাচ্ছে না।</div>';
-      $("#productCount").textContent = "0টি প্রোডাক্ট";
-      $("#moreBtn").hidden = true;
+      catalogReady = true;
+      if (!cached) {
+        $("#apiStatus").textContent = "প্রোডাক্ট লোড করা যায়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।";
+        $("#productGrid").innerHTML = '<div class="empty">এই মুহূর্তে প্রোডাক্ট লোড করা যাচ্ছে না।</div>';
+        $("#productCount").textContent = "0টি প্রোডাক্ট";
+        $("#moreBtn").hidden = true;
+      } else {
+        $("#apiStatus").textContent = `লাইভ ক্যাটালগ · ${state.products.length}টি প্রোডাক্ট (সংরক্ষিত কপি)`;
+      }
       return;
     }
   }
-
-  // Only products actually in stock are shown — no "stock out" items, so the
-  // count on the page always matches the products on display.
-  state.products = raw.map(normalize).filter((p) => p.available && !p.outOfStock);
-  renderHeroProducts();
-  buildFilterChips();
-  state.visible = 10;
-  $("#apiStatus").textContent = `লাইভ ক্যাটালগ · ${state.products.length}টি প্রোডাক্ট`;
-  render();
-  route();
+  saveCatalogCache(raw);
+  applyCatalog(raw, { first: !cached });
 }
 
 // ---- Wiring ------------------------------------------------------------------
@@ -790,10 +945,31 @@ $("#searchBtn").addEventListener("click", () => {
 });
 
 $("#searchForm").addEventListener("submit", (event) => event.preventDefault());
+// Live search, debounced (150ms) so typing re-renders once per pause, not
+// on every keystroke — with the precomputed index (see normalize) filtering
+// is instant once the catalog is loaded.
+let searchTimer = 0;
 $("#searchInput").addEventListener("input", (event) => {
-  state.query = event.target.value;
+  const value = event.target.value;
+  const wasEmpty = !state.query.trim();
+  state.query = value;
   state.visible = 10;
-  render();
+  // Searching from a product page: the product grid is hidden there
+  // (body.detail-open hides every home section), so typing used to change
+  // nothing visible. Bring the user back to the home list with the search
+  // applied instead.
+  if (value.trim() && document.body.classList.contains("detail-open")) {
+    if (location.hash !== "#products") location.hash = "#products";
+  }
+  // First keystroke of a search: scroll the results into view — the grid
+  // sits below the hero, so without this the filtered list changes where
+  // the user cannot see it.
+  if (wasEmpty && value.trim()) {
+    const grid = document.querySelector("#products");
+    if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(render, 150);
 });
 $("#searchClose").addEventListener("click", closeSearch);
 
