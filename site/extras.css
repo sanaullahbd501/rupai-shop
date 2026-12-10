@@ -1,0 +1,398 @@
+/* RUPAI SHOP extras — fixes and additions (Dec 2026)
+   Loaded after styles.css, so these rules win on conflicts. */
+
+/* BUG FIX: mobile nav dropdown floated 39px below the header
+   (styles.css used top:111px while the mobile header is only 72px tall). */
+@media (max-width: 700px) {
+  .header nav {
+    top: 100%;
+  }
+}
+
+/* Out-of-stock badge + disabled quick-add */
+.product-badge.stock-out {
+  background: #5d1022;
+  color: #fff;
+}
+.quick-add:disabled {
+  background: #b9a9ad;
+  cursor: not-allowed;
+}
+
+/* Product cards are clickable (open the detail modal) */
+.product-card,
+.hero-product-card {
+  cursor: pointer;
+}
+
+/* ---- Delivery section ---- */
+.delivery-section {
+  background: #fff;
+}
+.delivery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 17px;
+  margin-top: 31px;
+}
+.delivery-card {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.delivery-card strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.delivery-card span {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--wine);
+}
+.delivery-note {
+  margin-top: 20px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.9;
+}
+@media (max-width: 700px) {
+  .delivery-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+/* ---- Bag drawer ---- */
+.drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(37, 10, 18, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  z-index: 200;
+}
+.drawer-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.bag-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 92vw);
+  background: var(--paper);
+  z-index: 201;
+  transform: translateX(105%);
+  transition: transform 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -12px 0 30px rgba(37, 10, 18, 0.18);
+}
+.bag-drawer.open {
+  transform: translateX(0);
+}
+.bag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.bag-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.bag-close {
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--muted);
+}
+.bag-items {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 20px;
+}
+.bag-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.bag-item img {
+  width: 54px;
+  height: 72px;
+  object-fit: cover;
+  flex: 0 0 54px;
+}
+.bag-thumb {
+  width: 54px;
+  height: 72px;
+  flex: 0 0 54px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #ead6d9, #c48c9a);
+  color: #fff;
+  font: italic 22px Georgia, serif;
+}
+.bag-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bag-info strong {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.bag-info span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.bag-qty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bag-qty button {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.bag-qty b {
+  font-size: 12px;
+  min-width: 14px;
+  text-align: center;
+}
+.bag-remove {
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.bag-foot {
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bag-total {
+  font-size: 14px;
+  font-weight: 700;
+}
+.bag-checkout {
+  background: var(--wine);
+  color: #fff;
+  border: 0;
+  padding: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 28px;
+}
+.bag-checkout:disabled {
+  background: #b9a9ad;
+  cursor: not-allowed;
+}
+.bag-note {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.8;
+  text-align: center;
+}
+
+/* ---- Product detail modal ---- */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(37, 10, 18, 0.55);
+  z-index: 300;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal.open {
+  display: flex;
+}
+.modal-card {
+  position: relative;
+  background: var(--paper);
+  width: min(860px, 96vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.modal-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: #fff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+}
+.modal-image {
+  min-height: 320px;
+  background: linear-gradient(135deg, #f0e4e2, #dfc8cc);
+}
+.modal-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.modal-image .sample-art {
+  position: relative;
+  min-height: 320px;
+}
+.modal-body {
+  padding: 28px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modal-body h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.modal-desc {
+  font-size: 12px;
+  line-height: 2;
+  color: #5c4f53;
+  margin: 0;
+}
+.modal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 10px;
+  color: var(--muted);
+  align-items: center;
+}
+.modal-meta a {
+  color: var(--wine);
+  border-bottom: 1px solid var(--wine);
+}
+.modal-stock.out {
+  color: #a31621;
+  font-weight: 700;
+}
+.modal-label {
+  font-size: 10px;
+  color: var(--muted);
+  margin-right: 6px;
+}
+.modal-sizes,
+.modal-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.size-chip {
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 7px 12px;
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 20px;
+}
+.size-chip.active {
+  border-color: var(--wine);
+  background: var(--wine);
+  color: #fff;
+}
+.color-chip {
+  font-size: 10px;
+  border: 1px solid var(--line);
+  padding: 5px 9px;
+  color: #74656a;
+  border-radius: 16px;
+}
+.modal-add {
+  margin-top: 6px;
+  justify-content: center;
+  border: 0;
+  cursor: pointer;
+  border-radius: 28px;
+}
+.modal-add:disabled {
+  background: #b9a9ad;
+  cursor: not-allowed;
+}
+@media (max-width: 700px) {
+  .modal-card {
+    grid-template-columns: 1fr;
+  }
+  .modal-image {
+    min-height: 240px;
+  }
+}
+
+/* Product photo gallery in the detail modal (the Partner API gives 2–18
+   photos per product; previously only the first one was shown). */
+.modal-image {
+  display: flex;
+  flex-direction: column;
+}
+.modal-image img.modal-main-img {
+  width: 100%;
+  height: 340px;
+  object-fit: cover;
+  display: block;
+}
+.modal-thumbs {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  overflow-x: auto;
+  background: #fff;
+}
+.modal-thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  cursor: pointer;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  flex: 0 0 auto;
+}
+.modal-thumb.active {
+  border-color: var(--wine);
+}
+.modal-share {
+  justify-content: center;
+}
+@media (max-width: 700px) {
+  .modal-image img.modal-main-img {
+    height: 260px;
+  }
+}
