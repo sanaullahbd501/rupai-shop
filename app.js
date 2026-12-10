@@ -435,16 +435,6 @@ function renderDetail() {
           ${p.sold > 0 ? `<span>${p.sold.toLocaleString("en-BD")}টি বিক্রি হয়েছে</span>` : ""}
           ${p.video ? `<span><a href="${esc(p.video)}" target="_blank" rel="noopener">ভিডিও দেখুন ↗</a></span>` : ""}
         </div>
-        <div class="detail-accordions">
-          <details class="detail-acc">
-            <summary>📄 বিবরণ</summary>
-            <div class="detail-acc-body"><p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p>${sizeChartHtml(p)}</div>
-          </details>
-          <details class="detail-acc">
-            <summary>🔄 Return, Exchange &amp; Cancellation Policy</summary>
-            <div class="detail-acc-body">${POLICY_HTML}</div>
-          </details>
-        </div>
         ${p.sizes.length
           ? `<div class="modal-sizes" id="detailSizes"><span class="modal-label">সাইজ:</span>${p.sizes
               .map((s) => `<button class="size-chip${s === detail.size ? " active" : ""}" data-size="${esc(s)}">${esc(s)}</button>`)
@@ -462,6 +452,16 @@ function renderDetail() {
           <button id="detailAdd" class="primary modal-add" type="button">ব্যাগে যোগ করুন +</button>
         </div>
         <button id="detailShare" class="text-btn modal-share" type="button">শেয়ার করুন ↗</button>
+        <div class="detail-accordions">
+          <details class="detail-acc">
+            <summary>📄 বিবরণ</summary>
+            <div class="detail-acc-body"><p class="modal-desc">${esc(p.description || "এই প্রোডাক্টের বিস্তারিত বিবরণ শীঘ্রই যুক্ত হবে।")}</p>${sizeChartHtml(p)}</div>
+          </details>
+          <details class="detail-acc">
+            <summary>🔄 Return, Exchange &amp; Cancellation Policy</summary>
+            <div class="detail-acc-body">${POLICY_HTML}</div>
+          </details>
+        </div>
         <div class="detail-delivery">
           <strong>ডেলিভারি তথ্য</strong>
           <span>ঢাকার ভিতরে ৳৮০ · আশেপাশে ৳১০০ · বাইরে ৳১৩০</span>
