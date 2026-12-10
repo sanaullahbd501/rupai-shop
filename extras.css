@@ -747,3 +747,77 @@ body.detail-open .topline {
 .detail-chart th:first-child {
   font-weight: 600;
 }
+
+/* GALLERY ARROWS (Dec 2026): prev/next on the main photo, and on the
+   related / popular rows. Burgundy, round, semi-transparent. */
+.gallery-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(134, 24, 48, 0.72);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0 0 3px;
+  cursor: pointer;
+  z-index: 2;
+  transition: background 0.15s;
+}
+.gallery-arrow:hover { background: var(--wine); }
+.gallery-prev { left: 10px; }
+.gallery-next { right: 10px; }
+
+/* Related / popular rows: horizontal scroll — drag / swipe on touch,
+   arrow buttons on desktop. */
+.row-scroll { position: relative; }
+.row-cards {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  gap: 13px;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.row-cards::-webkit-scrollbar { display: none; }
+.row-cards .product-card {
+  flex: 0 0 200px;
+  scroll-snap-align: start;
+}
+.row-arrow {
+  position: absolute;
+  top: 132px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(134, 24, 48, 0.78);
+  color: #fff;
+  font-size: 24px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0 0 3px;
+  cursor: pointer;
+  z-index: 2;
+  transition: background 0.15s;
+}
+.row-arrow:hover { background: var(--wine); }
+.row-prev { left: -8px; }
+.row-next { right: -8px; }
+/* Touch devices drag the row with a finger — hide the arrows there. */
+@media (hover: none), (pointer: coarse) {
+  .row-arrow { display: none; }
+}
+@media (max-width: 700px) {
+  .gallery-arrow { width: 34px; height: 34px; font-size: 22px; }
+  .row-cards .product-card { flex-basis: 160px; }
+  .row-arrow { top: 106px; }
+}
