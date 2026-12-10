@@ -559,13 +559,43 @@ body.detail-open .topline {
   padding: 4px 10px;
   border-radius: 20px;
 }
+.detail-thumbs-wrap {
+  position: relative;
+  margin-top: 10px;
+}
 .detail-thumbs {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 0 34px 4px;
+  scroll-behavior: smooth;
 }
+/* THUMBNAIL ARROWS (Dec 2026): same burgundy round style as the main
+   gallery arrows, smaller to fit the strip. Shown on desktop AND mobile —
+   they move the photo selection (prev/next) just like the big-photo
+   arrows, via the shared setDetailImage helper. */
+.thumb-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(134, 24, 48, 0.8);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0 0 2px;
+  cursor: pointer;
+  z-index: 2;
+  transition: background 0.15s;
+}
+.thumb-arrow:hover { background: var(--wine); }
+.thumb-prev { left: 0; }
+.thumb-next { right: 0; }
 .detail-thumb {
   width: 72px;
   height: 72px;
