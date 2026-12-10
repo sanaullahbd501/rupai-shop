@@ -1,8 +1,20 @@
 /* RUPAI SHOP animated search: desktop expands inline; mobile opens a full-width row. */
 .search-control{display:flex;align-items:center;position:relative;min-width:0}
 .search-control .search-btn{white-space:nowrap;position:relative;z-index:2;transition:border-radius .25s,border-color .25s,background .25s}
-.search-control.open .search-btn{border-radius:24px 0 0 24px;border-right-color:transparent;background:#fff}
-.search-form{display:flex;align-items:center;width:0;max-width:0;height:42px;opacity:0;overflow:hidden;pointer-events:none;border:1px solid var(--line);border-left:0;border-radius:0 24px 24px 0;background:#fff;transition:width .32s ease,max-width .32s ease,opacity .2s ease}
+/* One continuous pill outline: the border lives on .search-control itself
+   when open, NOT split between the button (left half) and the form (right
+   half). The two halves never have exactly the same height (button height
+   comes from its 17px glyph + padding, form is a fixed 42px), so their top
+   and bottom borders met with a ~1px step at the seam — the line looked
+   "broken" the moment the search opened on click. A single border on the
+   wrapper cannot step at a seam, and one :focus-within ring replaces any
+   inner focus outline, so focus can never draw a second/broken line. */
+.search-control.open{border:1px solid var(--line);border-radius:24px;background:#fff;transition:border-color .2s,box-shadow .2s}
+.search-control.open:focus-within{border-color:var(--wine);box-shadow:0 0 0 3px rgba(134,24,48,.12)}
+.search-control button:focus,.search-control input:focus{outline:none}
+.search-control:not(.open):focus-within .search-btn{border-color:var(--wine)}
+.search-control.open .search-btn{border:0;background:transparent}
+.search-form{display:flex;align-items:center;width:0;max-width:0;height:42px;opacity:0;overflow:hidden;pointer-events:none;border:0;border-radius:0;background:transparent;transition:width .32s ease,max-width .32s ease,opacity .2s ease}
 .search-control.open .search-form{width:clamp(190px,22vw,310px);max-width:310px;opacity:1;pointer-events:auto}
 .search-form input{width:100%;min-width:0;border:0;outline:0;background:transparent;padding:0 8px 0 2px;color:var(--ink);font:12px var(--sans)}
 .search-form input::placeholder{color:#a09398}
@@ -15,9 +27,16 @@
 }
 @media(max-width:700px){
  .search-control{position:static}
- .search-control.open .search-btn{border-radius:22px;border-color:var(--wine);background:var(--paper)}
- .search-control.open .search-form{position:absolute;left:4%;right:4%;top:calc(100% + 1px);z-index:10;width:92%;max-width:none;height:0;opacity:0;border:0;border-radius:0 0 12px 12px;box-shadow:0 12px 20px #32101b18;pointer-events:none;transition:height .25s ease,opacity .2s ease,padding .25s ease}
- .search-control.open .search-form{height:58px;opacity:1;padding:8px 10px;border:1px solid var(--line);border-top:0;pointer-events:auto}
+ /* Mobile: the form is a separate dropdown below the header, so the
+    wrapper border from desktop is reset here and the form draws its own
+    full outline — with a top border (it had border-top:0, so its top line
+    was missing entirely) and a small gap below the header so it reads as
+    one clean pill instead of a broken attachment. */
+ .search-control.open{border:0;background:transparent;box-shadow:none}
+ .search-control.open .search-btn{border:1px solid var(--wine);border-radius:22px;background:var(--paper)}
+ .search-control.open .search-form{position:absolute;left:4%;right:4%;top:calc(100% + 8px);z-index:10;width:92%;max-width:none;height:0;opacity:0;border:0;border-radius:12px;box-shadow:0 12px 20px #32101b18;pointer-events:none;transition:height .25s ease,opacity .2s ease,padding .25s ease}
+ .search-control.open .search-form{height:58px;opacity:1;padding:8px 10px;border:1px solid var(--line);pointer-events:auto}
+ .search-control.open .search-form:focus-within{border-color:var(--wine);box-shadow:0 0 0 3px rgba(134,24,48,.12),0 12px 20px #32101b18}
  .search-control.open .search-form input{padding-left:10px;font-size:14px}
  .search-control.open .search-close{flex-basis:34px}
  .header:has(.search-control.open){z-index:120}
