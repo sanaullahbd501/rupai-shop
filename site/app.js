@@ -419,9 +419,9 @@ function renderDetail() {
           ${p.images.length > 1 ? `<button type="button" class="gallery-arrow gallery-prev" data-gallery-nav="-1" aria-label="আগের ছবি">‹</button><button type="button" class="gallery-arrow gallery-next" data-gallery-nav="1" aria-label="পরের ছবি">›</button>` : ""}
         </div>
         ${p.images.length > 1
-          ? `<div class="detail-thumbs">${p.images
+          ? `<div class="detail-thumbs-wrap"><button type="button" class="thumb-arrow thumb-prev" data-gallery-nav="-1" aria-label="আগের ছবি">‹</button><div class="detail-thumbs">${p.images
               .map((src, i) => `<img class="detail-thumb${i === detail.imageIdx ? " active" : ""}" data-thumb="${i}" src="${esc(src)}" alt="">`)
-              .join("")}</div>`
+              .join("")}</div><button type="button" class="thumb-arrow thumb-next" data-gallery-nav="1" aria-label="পরের ছবি">›</button></div>`
           : ""}
       </div>
       <div class="detail-info">
@@ -491,6 +491,9 @@ function setDetailImage(idx) {
   if (counter) counter.textContent = `${detail.imageIdx + 1}/${n}`;
   document.querySelectorAll(".detail-thumb").forEach((t, i) =>
     t.classList.toggle("active", i === detail.imageIdx));
+  // Keep the newly active thumbnail visible in the strip.
+  const active = document.querySelector(".detail-thumb.active");
+  if (active) active.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
 }
 
 // ---- Bag (real items, saved in this browser) --------------------------------
