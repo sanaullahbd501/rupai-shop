@@ -1,4 +1,4 @@
-# RUPAI SHOP — live product feed + sync Worker (v3)
+# RUPAI SHOP — live product feed + sync Worker (v3.1)
 
 This is the code running in the `rupai-api` Worker
 (`https://rupai-api.rupaishopbd.workers.dev/products`). It replaced the old
@@ -25,6 +25,19 @@ feed, which was stale (last success 15 Oct 2026) and publicly exposed
   sends.
 - Every refresh also records a **diff** vs the previous catalogue (added /
   removed / price-changed products), visible in `/health`.
+- **Change alerts (v3.1):** on EVERY refresh the Worker compares the new
+  supplier data with the last saved catalog and records what changed for
+  products using Shadamon info (`Use My Info? = NO`): sell price, stock,
+  images, name, product added/removed, AND buy price (`wholesale_price`).
+  Products with manual info (`Use My Info? = YES`) keep their manual values
+  no matter what the API does, so they never generate these events. Events
+  live in KV (`rupai-changes-v1`, newest first, max 200) and are served at
+  `GET /changes`; the dashboard shows them in "সাম্প্রতিক পরিবর্তন", and a
+  mirror job copies them into the Sheet tab "পরিবর্তন লগ".
+  **Buy-price events never carry an amount** — only "কেনা দাম বদলেছে", and
+  the new amount must be read in the private Buy Prices sheet. Previous
+  wholesale values are kept only in an internal KV key
+  (`rupai-buy-prices-v1`) to detect the change; no endpoint serves it.
 - Full-catalogue responses are cached at the edge for 15 minutes.
 - **KV fallback (Sana bhai's rule): products must never disappear if the API
   faults.** Every successful fetch also saves the sanitized merged catalog
@@ -40,7 +53,8 @@ feed, which was stale (last success 15 Oct 2026) and publicly exposed
 - `GET /products` — `{ success, products, count, lastSuccessAt, server_time, stale, sheet, diff }`
 - `GET /products?updated_since=...` — changed products only
 - `GET /products/<id>` — one product
-- `GET /health` — `{ ok, updated_at, catalog_last_success, catalog_count, sheet: {ok, rows, error}, overrides: {count, own_count, updated_at}, diff }`
+- `GET /health` — `{ ok, updated_at, catalog_last_success, catalog_count, sheet: {ok, rows, error}, overrides: {count, own_count, updated_at}, diff, changes: {count, latest_at} }`
+- `GET /changes` — `{ success, changes, count, updated_at }` — OFF-product change events (v3.1); buy-price events carry no amounts
 - `GET /overrides` — dashboard sync state (needs `X-Dashboard-Token`)
 - `POST /overrides` — `{ token, overrides, ownProducts }` (needs the token);
   rebuilds the catalogue immediately and returns the new count.
@@ -70,6 +84,12 @@ Check that the response contains `price` / `compare_at_price` and does NOT
 contain `wholesale_price`, `profit`, `reseller_price` or `buy_price`.
 In the dashboard, edit one product title, save, and reload the storefront:
 the edited title appears (and `/health` shows `overrides.count: 1`).
+Check `/changes` after a supplier price move: OFF products appear there with
+old → new prices; ON (manual) products never do; buy-price rows show no amount.
+
+Test locally (no network, no secrets): `node test-sync.mjs` in this folder —
+it stubs the API/Sheet/KV and checks the merge, change detection, own-product
+Active? handling, token auth and the no-leak rules.
 
 ## After this Worker is live
 

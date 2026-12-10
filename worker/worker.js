@@ -1,4 +1,18 @@
-// RUPAI SHOP — live product feed + sync (Cloudflare Worker) — v3 (sync)
+// RUPAI SHOP — live product feed + sync (Cloudflare Worker) — v3.1 (change alerts)
+//
+// Change detection (v3.1): on EVERY successful refresh the Worker compares
+// the new supplier data with the last saved catalog and records what changed
+// for products that use Shadamon info (Use My Info? = NO — "OFF" products):
+// sell price, stock, images, name, product added/removed, AND buy price
+// (wholesale_price from the API). ON products (manual info) keep their manual
+// values no matter what the API does, so they never generate these events.
+// Events are stored in KV (rupai-changes-v1) and served at GET /changes,
+// and shown in the dashboard's "সাম্প্রতিক পরিবর্তন" section. A mirror job
+// also copies them into the Sheet tab "পরিবর্তন লগ".
+// Buy-price events NEVER carry a value anywhere (no old/new amount) — only
+// "কেনা দাম বদলেছে — Private শিট দেখুন". The previous wholesale values are
+// kept in a separate internal KV key (rupai-buy-prices-v1) purely to detect
+// the change; that key is never served by any endpoint.
 //
 // Sources of truth, in merge order (later wins):
 //   1. Shadamon Partner API — base catalogue (price, stock, photos).
@@ -41,7 +55,10 @@
 //   GET  /products/<id>           -> { success, product, stale? }
 //   GET  /health                  -> { ok, updated_at, catalog_last_success, catalog_count,
 //                                      sheet: {ok, rows, error}, overrides: {count, updated_at},
-//                                      diff: {added, removed, price_changed} }
+//                                      diff: {added, removed, price_changed, ...},
+//                                      changes: {count, latest_at} }
+//   GET  /changes                 -> { success, changes, count, updated_at } — OFF-product
+//                                      change events (v3.1); buy-price events carry no amounts
 //   GET  /overrides               -> dashboard sync state (needs X-Dashboard-Token)
 //   POST /overrides               -> { token, overrides, ownProducts } (needs token)
 //        Body: { token?, overrides: {apiId: {useMine, name, category, price,
@@ -64,6 +81,11 @@ const KV_KEY = "shadamon-products-v3";
 const OLD_KV_KEY = "shadamon-products-v2";
 const OVERRIDES_KEY = "rupai-overrides-v1";
 const DIFF_KEY = "rupai-last-diff-v1";
+// v3.1: OFF-product change events (public-safe, no buy values) and the
+// internal wholesale map used only to detect buy-price changes.
+const CHANGES_KEY = "rupai-changes-v1";
+const BUY_KEY = "rupai-buy-prices-v1";
+const MAX_CHANGES = 200;
 
 // Fields a visitor is allowed to see. Everything else the Partner API
 // returns (wholesale_price, profit, reseller internals) is dropped.
@@ -276,11 +298,15 @@ async function fetchSheetCsv(url) {
 }
 
 // Sheet rows keyed by API product id: { useMine, title, price, discountPct, images }
+// Also returns the Sheet serial per product id (for the changes log).
 function sheetOverridesFromRows(rows) {
   const map = {};
+  const serialById = {};
   for (const r of rows) {
     const id = String(r["Product ID"] || "").trim();
     if (!id) continue;
+    const serial = numOrNull(r["Serial"]);
+    if (serial !== null) serialById[id] = serial;
     const useMine = isYes(r["Use My Info?"]);
     const myPrice = numOrNull(r["My Sell Price (৳)"]);
     const myDisc = numOrNull(r["My Discount %"]);
@@ -293,7 +319,7 @@ function sheetOverridesFromRows(rows) {
       images: myImages,
     };
   }
-  return map;
+  return { overrides: map, serialById };
 }
 
 function sheetOwnFromRows(rows) {
@@ -334,7 +360,9 @@ async function fetchSheet(env) {
     result.rows = apiRows.length;
     result.ownRows = ownRows.length;
     result.fetchedAt = new Date().toISOString();
-    result.apiOverrides = sheetOverridesFromRows(apiRows);
+    const parsed = sheetOverridesFromRows(apiRows);
+    result.apiOverrides = parsed.overrides;
+    result.serialById = parsed.serialById;
     result.ownProducts = sheetOwnFromRows(ownRows);
   } catch (err) {
     result.error = String(err && err.message ? err.message : err).slice(0, 200);
@@ -494,6 +522,70 @@ async function writeCachedCatalog(env, products, serverTime, sheet, diff) {
   }
 }
 
+// ---- Change events (v3.1) -------------------------------------------------
+// One event per changed field, newest first, capped at MAX_CHANGES.
+// field: sell_price | buy_price | stock | images | name | added | removed.
+// Buy-price events NEVER carry values (old/new stay null) — the amount lives
+// only in the private Buy Prices sheet. mode: "shadamOn" (product uses
+// Shadamon info — the ones Sana bhai must be told about), "manual" (his own
+// info is in force), "all" (buy-price changes, relevant either way).
+function makeChangeEvent(at, serial, id, name, field, oldV, newV, mode) {
+  return {
+    eid: `${at}|${id}|${field}`,
+    at,
+    serial: serial ?? null,
+    id,
+    name: name || id,
+    field,
+    old: oldV ?? null,
+    new: newV ?? null,
+    mode,
+  };
+}
+
+async function readChanges(env) {
+  if (!env.PRODUCTS_CACHE) return [];
+  try {
+    const saved = await env.PRODUCTS_CACHE.get(CHANGES_KEY, "json");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+async function appendChanges(env, events) {
+  if (!env.PRODUCTS_CACHE || events.length === 0) return;
+  const existing = await readChanges(env);
+  const seen = new Set(existing.map((e) => e.eid));
+  const fresh = events.filter((e) => !seen.has(e.eid));
+  if (fresh.length === 0) return;
+  const merged = [...fresh, ...existing].slice(0, MAX_CHANGES);
+  try {
+    await env.PRODUCTS_CACHE.put(CHANGES_KEY, JSON.stringify(merged));
+  } catch {
+    // Change log is informational only — never fail the refresh over it.
+  }
+}
+
+async function readBuyMap(env) {
+  if (!env.PRODUCTS_CACHE) return null;
+  try {
+    const saved = await env.PRODUCTS_CACHE.get(BUY_KEY, "json");
+    return saved && typeof saved === "object" ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+async function saveBuyMap(env, map) {
+  if (!env.PRODUCTS_CACHE) return;
+  try {
+    await env.PRODUCTS_CACHE.put(BUY_KEY, JSON.stringify(map));
+  } catch {
+    // Detection state only — never fail the refresh over it.
+  }
+}
+
 // Fetch live, merge Sheet + dashboard overrides, sanitize, save to KV.
 // Returns { products, serverTime, sheet, diff }.
 async function refreshCatalog(env) {
@@ -507,6 +599,15 @@ async function refreshCatalog(env) {
     p.rupai_edited_by = null;
     p.rupai_source = "api";
   });
+
+  // Wholesale map for buy-price change detection (internal only — the
+  // sanitized catalog above already dropped wholesale_price).
+  const buyMap = {};
+  for (const p of products) {
+    const w = Number(p.wholesale_price);
+    if (Number.isFinite(w)) buyMap[String(p.id)] = w;
+  }
+  const prevBuyMap = await readBuyMap(env);
 
   // Sheet overrides + own products (fails soft — API-only catalog still works).
   const sheet = await fetchSheet(env);
@@ -557,25 +658,66 @@ async function refreshCatalog(env) {
   const merged = [...clean, ...ownById.values()];
 
   // Diff vs the previous catalog (what changed at the supplier / in the Sheet).
+  // Sell price / stock / images / name changes are flagged ONLY for OFF
+  // products (Shadamon info in force — rupai_edited_by is null). ON products
+  // keep their manual values, so an API change there changes nothing on the
+  // site and needs no flag. Buy-price changes are flagged for every product
+  // (they change the profit) but WITHOUT any amount — see makeChangeEvent.
+  const at = new Date().toISOString();
+  const serialById = sheet.ok && sheet.serialById ? sheet.serialById : {};
   const newById = new Map(merged.map((p) => [String(p.id), p]));
-  const diff = { added: [], removed: [], price_changed: [] };
+  const diff = { added: [], removed: [], price_changed: [], stock_changed: [], images_changed: [], name_changed: [], buy_price_changed: [] };
+  const events = [];
+  const nameOf = (p) => p.name_bn || p.name;
+  // No previous catalog (first refresh after deploy): everything is "new",
+  // so added/removed must NOT be flagged — there is nothing to compare with.
+  const hadPrevious = prevById.size > 0;
   for (const [id, p] of newById) {
-    if (!prevById.has(id)) diff.added.push({ id, name: p.name_bn || p.name });
+    if (!prevById.has(id)) {
+      diff.added.push({ id, name: nameOf(p) });
+      if (hadPrevious) events.push(makeChangeEvent(at, serialById[id], id, nameOf(p), "added", null, null, "shadamOn"));
+    }
   }
   for (const [id, p] of prevById) {
-    if (!newById.has(id)) diff.removed.push({ id, name: p.name_bn || p.name });
+    if (!newById.has(id)) {
+      diff.removed.push({ id, name: nameOf(p) });
+      if (hadPrevious) events.push(makeChangeEvent(at, serialById[id], id, nameOf(p), "removed", null, null, "shadamOn"));
+    }
   }
   for (const [id, p] of newById) {
     const old = prevById.get(id);
-    if (old && old.price !== p.price && !p.rupai_edited_by) {
-      diff.price_changed.push({
-        id,
-        name: p.name_bn || p.name,
-        old_price: old.price,
-        new_price: p.price,
-      });
+    if (!old) continue;
+    const isOff = !p.rupai_edited_by;
+    if (isOff && old.price !== p.price) {
+      diff.price_changed.push({ id, name: nameOf(p), old_price: old.price, new_price: p.price });
+      events.push(makeChangeEvent(at, serialById[id], id, nameOf(p), "sell_price", old.price, p.price, "shadamOn"));
+    }
+    if (isOff && old.stock !== p.stock) {
+      diff.stock_changed.push({ id, name: nameOf(p), old_stock: old.stock, new_stock: p.stock });
+      events.push(makeChangeEvent(at, serialById[id], id, nameOf(p), "stock", old.stock, p.stock, "shadamOn"));
+    }
+    if (isOff && JSON.stringify(old.images || []) !== JSON.stringify(p.images || [])) {
+      diff.images_changed.push({ id, name: nameOf(p), old_count: (old.images || []).length, new_count: (p.images || []).length });
+      events.push(makeChangeEvent(at, serialById[id], id, nameOf(p), "images", (old.images || []).length, (p.images || []).length, "shadamOn"));
+    }
+    if (isOff && (old.name_bn || old.name) !== (p.name_bn || p.name)) {
+      diff.name_changed.push({ id, name: nameOf(p), old_name: old.name_bn || old.name, new_name: p.name_bn || p.name });
+      events.push(makeChangeEvent(at, serialById[id], id, nameOf(p), "name", old.name_bn || old.name, p.name_bn || p.name, "shadamOn"));
     }
   }
+  // Buy price: compare with the last saved wholesale map. First refresh after
+  // deploy has no previous map, so nothing is flagged then (no false alarm).
+  if (prevBuyMap) {
+    for (const [id, w] of Object.entries(buyMap)) {
+      if (prevBuyMap[id] !== undefined && prevBuyMap[id] !== w) {
+        const p = newById.get(id);
+        diff.buy_price_changed.push({ id, name: p ? nameOf(p) : id });
+        events.push(makeChangeEvent(at, serialById[id], id, p ? nameOf(p) : id, "buy_price", null, null, "all"));
+      }
+    }
+  }
+  await appendChanges(env, events);
+  await saveBuyMap(env, buyMap);
 
   const sheetInfo = sheet.ok
     ? { ok: true, rows: sheet.rows, own_rows: sheet.ownRows, fetched_at: sheet.fetchedAt }
@@ -683,9 +825,23 @@ export default {
         return json({ success: false, error: "Method not allowed" }, 405);
       }
 
+      // Change log (v3.1): OFF-product changes, public-safe — buy-price
+      // events carry no amounts. The dashboard shows these, and a mirror job
+      // copies them into the Sheet tab "পরিবর্তন লগ".
+      if (url.pathname === "/changes") {
+        const changes = await readChanges(env);
+        return json({
+          success: true,
+          changes,
+          count: changes.length,
+          updated_at: changes.length > 0 ? changes[0].at : null,
+        });
+      }
+
       if (url.pathname === "/health") {
         const cached = await readCachedCatalog(env);
         const dash = await readOverrides(env);
+        const changes = await readChanges(env);
         let lastDiff = null;
         try {
           lastDiff = env.PRODUCTS_CACHE
@@ -706,6 +862,7 @@ export default {
             updated_at: dash.updatedAt,
           },
           diff: lastDiff || (cached && cached.diff ? cached.diff : null),
+          changes: { count: changes.length, latest_at: changes.length > 0 ? changes[0].at : null },
         });
       }
 
