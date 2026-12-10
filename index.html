@@ -6,8 +6,10 @@
   <meta name="theme-color" content="#861830">
   <meta name="description" content="RUPAI SHOP — Premium Fashion">
   <title>RUPAI SHOP | Premium Fashion</title>
+  <link rel="icon" href="assets/rupai-logo.jpg">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="search-addon.css">
+  <link rel="stylesheet" href="extras.css">
 </head>
 <body>
   <div class="topline">RUPAI SHOP-এ স্বাগতম · নতুন কালেকশন এক্সপ্লোর করুন</div>
@@ -17,7 +19,7 @@
       <span><b>রুপাই শপ</b><small>PREMIUM FASHION</small></span>
     </a>
     <nav id="nav">
-      <a href="#home">হোম</a><a href="#categories">ক্যাটাগরি</a><a href="#products">শপ</a><a href="#about">আমাদের সম্পর্কে</a>
+      <a href="#home">হোম</a><a href="#categories">ক্যাটাগরি</a><a href="#products">শপ</a><a href="#delivery">ডেলিভারি</a><a href="#about">আমাদের সম্পর্কে</a>
     </nav>
     <div class="actions">
       <div class="search-control" id="searchControl">
@@ -33,25 +35,25 @@
   </header>
 
   <main>
-    
+
     <section class="hero" id="home">
       <div class="hero-copy">
         <div class="hero-kicker">
           <span class="hero-kicker-dot">✦</span>
           আপনার পছন্দের ফ্যাশন কালেকশন
         </div>
-    
+
         <p class="eyebrow">THE RUPAI EDIT · NEW COLLECTION</p>
-    
+
         <h1>সাজুন আভিজাত্য আর<br>
-          <em>ঐতিহ্যের ছোঁয়ায়</em>
+          <em>ঐতিহ্যের ছোঁয়ায়</em>
         </h1>
-    
+
         <p class="hero-description">
-          রুচিশীল ফ্যাশন থেকে প্রিমিয়াম থ্রি-পিস, শাড়ি ও বোরখা—
-          সাশ্রয়ী দামে আপনার পছন্দের কালেকশন এখন এক জায়গায়।
+          রুচিশীল ফ্যাশন থেকে প্রিমিয়াম থ্রি-পিস, শাড়ি ও বোরখা—
+          সাশ্রয়ী দামে আপনার পছন্দের কালেকশন এখন এক জায়গায়।
         </p>
-    
+
         <div class="hero-actions">
           <a class="primary hero-primary" href="#products">
             শপিং শুরু করুন <span>→</span>
@@ -60,7 +62,7 @@
             <span>⌕</span> কালেকশন দেখুন
           </a>
         </div>
-    
+
         <div class="hero-perks">
           <div><span>♧</span> পণ্য দেখে টাকা দিন</div>
           <div><span>↻</span> সহজ রিটার্ন অভিজ্ঞতা</div>
@@ -68,18 +70,18 @@
           <div><span>▱</span> হোম ডেলিভারি সুবিধা</div>
         </div>
       </div>
-    
+
       <div class="hero-visual" aria-label="RUPAI Shop product collection">
         <div class="hero-glow hero-glow-one"></div>
         <div class="hero-glow hero-glow-two"></div>
-    
+
         <div class="hero-product-collage" id="heroProductCollage">
           <div class="hero-image-placeholder">
             <span>RUPAI</span>
             <small>NEW COLLECTION</small>
           </div>
         </div>
-    
+
         <div class="hero-orbit"></div>
         <div class="hero-brand-stamp">
           R.<small>RUPAI SHOP</small>
@@ -100,18 +102,18 @@
     <section class="category-section section" id="categories">
       <div class="section-title"><div><p class="eyebrow">EXPLORE YOUR STYLE</p><h2>ক্যাটাগরি <em>এক্সপ্লোর করুন</em></h2></div><p>পছন্দের কালেকশন বেছে নিন</p></div>
       <div class="category-grid">
-        <a class="category cat-saree" href="#products" data-filter="saree"><span>01 / COLLECTION</span><strong>শাড়ি</strong><i>এক্সপ্লোর করুন ↗</i></a>
+        <a class="category cat-saree" href="#products" data-filter="saree"><span>01 / COLLECTION</span><strong>শাড়ি</strong><i>এক্সপ্লোর করুন ↗</i></a>
         <a class="category cat-three" href="#products" data-filter="three-piece"><span>02 / COLLECTION</span><strong>থ্রি-পিস</strong><i>এক্সপ্লোর করুন ↗</i></a>
-        <a class="category cat-new" href="#products" data-filter="all"><span>03 / THE EDIT</span><strong>নতুন কালেকশন</strong><i>এক্সপ্লোর করুন ↗</i></a>
+        <a class="category cat-new" href="#products" data-filter="new"><span>03 / THE EDIT</span><strong>নতুন কালেকশন</strong><i>এক্সপ্লোর করুন ↗</i></a>
       </div>
     </section>
 
     <section class="section products-section" id="products">
-      <div class="section-title"><div><p class="eyebrow">CURATED FOR YOU</p><h2>জনপ্রিয় <em>কালেকশন</em></h2></div><p>RUPAI SHOP-এর পছন্দের কালেকশন</p></div>
+      <div class="section-title"><div><p class="eyebrow">CURATED FOR YOU</p><h2>জনপ্রিয় <em>কালেকশন</em></h2></div><p>RUPAI SHOP-এর পছন্দের কালেকশন</p></div>
       <div class="toolbar">
         <div class="filters">
           <button class="filter active" data-filter="all">সব প্রোডাক্ট</button>
-          <button class="filter" data-filter="saree">শাড়ি</button>
+          <button class="filter" data-filter="saree">শাড়ি</button>
           <button class="filter" data-filter="three-piece">থ্রি-পিস</button>
         </div>
         <label>সাজান
@@ -123,16 +125,63 @@
       <div class="more-row"><span id="productCount"></span><button id="moreBtn" class="text-btn">আরও দেখুন ↓</button></div>
     </section>
 
+    <section class="section delivery-section" id="delivery">
+      <div class="section-title"><div><p class="eyebrow">DELIVERY INFO</p><h2>ডেলিভারি <em>তথ্য</em></h2></div><p>ক্যাশ অন ডেলিভারি — পণ্য দেখে টাকা দিন</p></div>
+      <div class="delivery-grid">
+        <div class="delivery-card"><strong>ঢাকার ভিতরে</strong><span>৳৮০</span></div>
+        <div class="delivery-card"><strong>ঢাকার আশেপাশে</strong><span>৳১০০</span></div>
+        <div class="delivery-card"><strong>ঢাকার বাইরে</strong><span>৳১৩০</span></div>
+      </div>
+      <p class="delivery-note">সারা দেশে হোম ডেলিভারি। অর্ডারের সময় আপনার এলাকা অনুযায়ী ডেলিভারি চার্জ যোগ হবে।</p>
+    </section>
+
     <section class="about" id="about">
       <div class="about-art"><span>R.</span></div>
-      <div class="about-copy"><p class="eyebrow">A LITTLE MORE PERSONAL</p><h2>Elegance in every<br><em>little detail.</em></h2><p>RUPAI SHOP-এ আমরা বিশ্বাস করি, ফ্যাশন শুধু পোশাক নয়—এটি নিজের মতো করে নিজেকে প্রকাশ করা। আপনার পছন্দের কালেকশনকে আরও সহজে খুঁজে পাওয়ার অভিজ্ঞতা তৈরি করাই আমাদের লক্ষ্য।</p><a href="#products" class="underlink">শপিং শুরু করুন ↗</a></div>
+      <div class="about-copy"><p class="eyebrow">A LITTLE MORE PERSONAL</p><h2>Elegance in every<br><em>little detail.</em></h2><p>RUPAI SHOP-এ আমরা বিশ্বাস করি, ফ্যাশন শুধু পোশাক নয়—এটি নিজের মতো করে নিজেকে প্রকাশ করা। আপনার পছন্দের কালেকশনকে আরও সহজে খুঁজে পাওয়ার অভিজ্ঞতা তৈরি করাই আমাদের লক্ষ্য।</p><a href="#products" class="underlink">শপিং শুরু করুন ↗</a></div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="footer-top"><a class="brand footer-brand" href="#"><img src="assets/rupai-logo.jpg" alt=""><span><b>রুপাই শপ</b><small>PREMIUM FASHION</small></span></a><p>নিজের স্টাইল, নিজের গল্প।</p><a href="#home" class="back-top">উপরে যান ↑</a></div>
+    <div class="footer-top"><a class="brand footer-brand" href="#"><img src="assets/rupai-logo.jpg" alt=""><span><b>রুপাই শপ</b><small>PREMIUM FASHION</small></span></a><p>নিজের স্টাইল, নিজের গল্প। সারা দেশে ক্যাশ অন ডেলিভারি।</p><a href="#home" class="back-top">উপরে যান ↑</a></div>
     <div class="footer-bottom"><span>© <span id="year"></span> RUPAI SHOP. All rights reserved.</span><span>Made for your style.</span></div>
   </footer>
+
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="bag-drawer" id="bagDrawer" aria-label="শপিং ব্যাগ">
+    <div class="bag-head">
+      <h3>আপনার ব্যাগ</h3>
+      <button id="bagClose" class="bag-close" aria-label="ব্যাগ বন্ধ করুন">×</button>
+    </div>
+    <div class="bag-items" id="bagItems"></div>
+    <div class="bag-foot">
+      <div class="bag-total" id="bagTotal">মোট: ৳০</div>
+      <button id="bagCheckout" class="bag-checkout">অর্ডার করুন</button>
+      <button id="bagClear" class="text-btn">ব্যাগ খালি করুন</button>
+      <p class="bag-note">অনলাইন অর্ডার শীঘ্রই আসছে। আপাতত আপনার ব্যাগ এই ব্রাউজারে সংরক্ষিত থাকছে।</p>
+    </div>
+  </aside>
+
+  <div class="modal" id="productModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button id="modalClose" class="modal-close" aria-label="বন্ধ করুন">×</button>
+      <div class="modal-image" id="modalImage"></div>
+      <div class="modal-body">
+        <div class="product-category" id="modalCategory"></div>
+        <h3 id="modalName"></h3>
+        <div class="prices" id="modalPrice"></div>
+        <p class="modal-desc" id="modalDesc"></p>
+        <div class="modal-meta">
+          <span class="modal-stock" id="modalStock"></span>
+          <span id="modalSold"></span>
+          <span id="modalVideo"></span>
+        </div>
+        <div class="modal-sizes" id="modalSizes"></div>
+        <div class="modal-colors" id="modalColors"></div>
+        <button id="modalAdd" class="primary modal-add">ব্যাগে যোগ করুন +</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status"></div>
   <script src="app.js"></script>
 </body>

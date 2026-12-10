@@ -1,0 +1,8 @@
+name = "rupai-shop-api"
+main = "worker.js"
+compatibility_date = "2026-12-10"
+
+# The Shadamon Partner API key is NOT stored here.
+# Set it as a secret after first deploy:
+#   npx wrangler secret put SHADAMON_API_KEY
+# (paste the sdm_live_... key when asked; it never appears in this repo.)
