@@ -60,6 +60,9 @@
 //   GET  /changes                 -> { success, changes, count, updated_at } — OFF-product
 //                                      change events (v3.1); buy-price events carry no amounts
 //   GET  /overrides               -> dashboard sync state (needs X-Dashboard-Token)
+//   GET  /img/<file>?w=<width>    -> resized product photo (Supabase render
+//                                      endpoint, original as fallback), edge-
+//                                      cached for a year. No key needed.
 //   POST /overrides               -> { token, overrides, ownProducts } (needs token)
 //        Body: { token?, overrides: {apiId: {useMine, name, category, price,
 //        discountPct, compareAtPrice, stock, description, images}}, ownProducts:
@@ -117,6 +120,52 @@ const PUBLIC_FIELDS = [
 ];
 
 const CACHE_TTL_SECONDS = 900; // 15 minutes, per the Partner API sync guidance
+
+// ---- Image proxy (fast thumbnails) ----------------------------------------
+// Product photos live on the supplier's Supabase host as full-size originals
+// (the public object URL ignores ?width= params). /img serves a resized copy
+// through Supabase's render endpoint, falling back to the original file, and
+// caches it on the edge for a year. No API key is involved — the photos are
+// public. The storefront probes /img once at boot and uses original URLs
+// until this route is live (Sana bhai pastes worker.js himself).
+const IMG_ORIGIN = "https://api.shadamonshop.com/storage/v1/object/public/product-images/";
+const IMG_RENDER = "https://api.shadamonshop.com/storage/v1/render/image/public/product-images/";
+const IMG_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpg|jpeg|png|webp)$/i;
+const IMG_WIDTHS = [120, 160, 360, 400, 480, 900];
+
+async function serveImage(request, env, ctx) {
+  const url = new URL(request.url);
+  const file = decodeURIComponent(url.pathname.slice("/img/".length));
+  if (!IMG_FILE_RE.test(file)) {
+    return json({ success: false, error: "Not found" }, 404);
+  }
+  let w = Number(url.searchParams.get("w") || 480);
+  if (!Number.isFinite(w)) w = 480;
+  w = IMG_WIDTHS.reduce((best, n) => (Math.abs(n - w) < Math.abs(best - w) ? n : best), 480);
+
+  const cache = caches.default;
+  const cacheKey = new Request(`${url.origin}/img/${file}?w=${w}`, request);
+  const hit = await cache.match(cacheKey).catch(() => null);
+  if (hit) return hit;
+
+  // Try the resized copy first; if Supabase transformations are off for
+  // this bucket, fall back to the original full-size file — never a broken image.
+  const renderUrl = `${IMG_RENDER}${encodeURIComponent(file)}?width=${w}&quality=75&resize=contain`;
+  let upstream = await fetch(renderUrl, { method: "GET", redirect: "manual" }).catch(() => null);
+  if (!upstream || !upstream.ok || !(upstream.headers.get("content-type") || "").startsWith("image/")) {
+    upstream = await fetch(`${IMG_ORIGIN}${encodeURIComponent(file)}`, { method: "GET", redirect: "manual" }).catch(() => null);
+  }
+  if (!upstream || !upstream.ok) {
+    return json({ success: false, error: "Not found" }, 404);
+  }
+  const headers = new Headers(upstream.headers);
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  headers.set("Access-Control-Allow-Origin", "*");
+  headers.delete("set-cookie");
+  const response = new Response(upstream.body, { status: 200, headers });
+  ctx.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
+  return response;
+}
 
 function corsHeaders() {
   return {
@@ -754,6 +803,15 @@ export default {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: corsHeaders() });
       }
+      // Image proxy: resized product photos, no key needed (public images).
+      // (url is declared below; use request.url here.)
+      if (new URL(request.url).pathname.startsWith("/img/")) {
+        if (request.method !== "GET") {
+          return json({ success: false, error: "Method not allowed" }, 405);
+        }
+        return serveImage(request, env, ctx);
+      }
+
       if (!env.SHADAMON_API_KEY) {
         return json(
           { success: false, error: "Worker secret SHADAMON_API_KEY is not set" },

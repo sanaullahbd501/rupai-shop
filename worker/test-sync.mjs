@@ -80,8 +80,20 @@ function jsonRes(data, status = 200) {
 function textRes(text, status = 200) {
   return { ok: status < 400, status, json: async () => { throw new Error("not json"); }, text: async () => text };
 }
+let lastRenderUrl = null;
+let lastOriginUrl = null;
+let renderShouldFail = false;
 globalThis.fetch = async (url) => {
   url = String(url);
+  if (url.includes("/storage/v1/render/image/")) {
+    lastRenderUrl = url;
+    if (renderShouldFail) return { ok: false, status: 404, headers: { get: () => null } };
+    return new Response("render-bytes", { status: 200, headers: { "content-type": "image/webp" } });
+  }
+  if (url.includes("/storage/v1/object/public/product-images/")) {
+    lastOriginUrl = url;
+    return new Response("orig-bytes", { status: 200, headers: { "content-type": "image/webp" } });
+  }
   if (url.includes("api.shadamonshop.com")) {
     const m = url.match(/\/products\/([^/?]+)/);
     if (m && !url.includes("/products?")) {
@@ -107,7 +119,7 @@ async function call(path, opts = {}) {
   const text = await res.text();
   let body;
   try { body = JSON.parse(text); } catch { body = text; }
-  return { status: res.status, body, text };
+  return { status: res.status, body, text, headers: res.headers };
 }
 const prodById = (list, id) => list.find((p) => String(p.id) === id);
 const changesFor = (list, id, field) => list.filter((e) => e.id === id && e.field === field);
@@ -223,6 +235,26 @@ console.log("== 7. Dashboard toggle: ON = Shadamon info (static check of shipped
   check("changes section exists in HTML", html.includes('id="changesCard"') && html.includes('id="changesList"'));
   check("dashboard fetches /changes", appJs.includes('"/changes"'));
   check("dashboard buy_price label has no amount", appJs.includes("কেনা দাম বদলেছে"));
+}
+
+console.log("== 8. Image proxy /img ==");
+{
+  const f = "1785915450753-q1gb57woi4.webp";
+  const r = await call("/img/" + f + "?w=480");
+  check("/img 200 + webp", r.status === 200 && (r.headers.get("content-type") || "").includes("image/webp"), "status=" + r.status);
+  check("/img serves resized bytes", r.text === "render-bytes", r.text.slice(0, 40));
+  check("/img long cache header", (r.headers.get("cache-control") || "").includes("max-age=31536000"), r.headers.get("cache-control"));
+  check("/img render width 480 requested", (lastRenderUrl || "").includes("width=480"), lastRenderUrl);
+  await call("/img/" + f + "?w=9999");
+  check("/img width clamps to 900", (lastRenderUrl || "").includes("width=900"), lastRenderUrl);
+  renderShouldFail = true;
+  const r3 = await call("/img/" + f + "?w=480");
+  check("/img falls back to original when render fails", r3.text === "orig-bytes" && r3.status === 200, r3.text.slice(0, 40));
+  renderShouldFail = false;
+  const r4 = await call("/img/..%2Fsecret.webp?w=480");
+  check("/img rejects path traversal", r4.status === 404, "status=" + r4.status);
+  const r5 = await call("/img/evil.svg?w=480");
+  check("/img rejects non-image extension", r5.status === 404, "status=" + r5.status);
 }
 
 console.log(failures === 0 ? "\nALL TESTS PASSED" : `\n${failures} TEST(S) FAILED`);

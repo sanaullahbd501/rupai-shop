@@ -12,6 +12,55 @@
 const NEW_API_URL = "https://rupai-api.rupaishopbd.workers.dev/products";
 const LEGACY_API_URL = "https://rupai-shop-api.rupaishopbd.workers.dev/products";
 
+// ---- Image proxy (fast thumbnails via our Worker) --------------------------
+// Product photos live on the supplier's Supabase host as full-size originals
+// (the public object URL ignores ?width= params). Our Worker /img route
+// serves a resized copy (Supabase render endpoint, original as fallback)
+// with long edge + browser caching, so grid/hero/detail thumbnails load
+// much smaller files. The live Worker is still pre-v3.1, so the proxy is
+// probed once at boot: if /img is not live yet, original URLs are used and
+// nothing breaks. No API key is involved — the photos are public.
+const IMG_PROXY_BASE = "https://rupai-api.rupaishopbd.workers.dev/img/";
+const IMG_ORIGIN_PREFIX = "https://api.shadamonshop.com/storage/v1/object/public/product-images/";
+const IMG_PROXY_PROBE_FILE = "1785915450753-q1gb57woi4.webp"; // Ruhi maroon — a real catalog photo
+let imgProxyLive = false;
+let imgProxyChecked = false;
+function probeImgProxy() {
+  return new Promise((resolve) => {
+    const done = (ok) => { if (!imgProxyChecked) { imgProxyLive = ok; imgProxyChecked = true; resolve(ok); } };
+    const im = new Image();
+    im.onload = () => done(true);
+    im.onerror = () => done(false);
+    im.src = IMG_PROXY_BASE + IMG_PROXY_PROBE_FILE + "?w=32";
+    setTimeout(() => done(false), 4000);
+  });
+}
+// Rewrite a supplier photo URL to the Worker proxy at the given width.
+// Non-supplier URLs (own products, data URIs) pass through untouched.
+function imgUrl(src, w) {
+  if (!src || typeof src !== "string") return src;
+  if (imgProxyLive && src.startsWith(IMG_ORIGIN_PREFIX)) {
+    const file = src.slice(IMG_ORIGIN_PREFIX.length).split("?")[0];
+    return IMG_PROXY_BASE + encodeURIComponent(file) + "?w=" + (w || 480);
+  }
+  return src;
+}
+// Collection-card photos are static HTML (index.html). Once the probe says
+// the proxy is live, swap them to the resized proxy copies too.
+function upgradeCatImages() {
+  document.querySelectorAll(".cat-frame img").forEach((im) => {
+    const orig = im.getAttribute("src");
+    if (!orig || im.dataset.upgraded) return;
+    im.dataset.upgraded = "1";
+    im.dataset.orig = orig;
+    im.setAttribute("decoding", "async");
+    im.onerror = () => { if (!im.dataset.imgfb) { im.dataset.imgfb = "1"; im.src = orig; } };
+    im.src = imgUrl(orig, 400);
+  });
+}
+probeImgProxy().then((ok) => { if (ok) upgradeCatImages(); });
+
+
 const state = {
   products: [],
   filter: "all",
@@ -314,7 +363,7 @@ function card(p) {
     <article class="product-card" data-open="${esc(p.id)}">
       <div class="product-image-wrap">
         ${image
-          ? `<img class="product-image" src="${esc(image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
+          ? `<img class="product-image" src="${esc(imgUrl(image, 480))}" data-orig="${esc(image)}" alt="${esc(p.name)}" width="480" height="640" loading="lazy" decoding="async" onerror="if(!this.dataset.imgfb){this.dataset.imgfb=1;this.src=this.dataset.orig}else{this.style.display='none';this.nextElementSibling.style.display='grid'}">
              <div class="sample-art" style="display:none"><span>RUPAI</span></div>`
           : `<div class="sample-art"><span>RUPAI</span></div>`}
         ${stockBadge}
@@ -343,13 +392,13 @@ function renderHeroProducts() {
   // each column scrolls live products up/down one after another, showing
   // different products. The set is duplicated so the loop has no jump.
   const perCol = 6;
-  const cardHtml = (p) => {
+  const cardHtml = (p, eager) => {
     const image = p.images[0];
     const discount = p.discount > 0 ? `<span class="hero-product-discount">-${p.discount}%</span>` : "";
     const oldPrice = p.old && p.old > p.current ? `<del>${money(p.old)}</del>` : "";
     return `
       <article class="hero-product-card" data-open="${esc(p.id)}">
-        <img src="${esc(image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none'">
+        <img src="${esc(imgUrl(image, 360))}" data-orig="${esc(image)}" alt="${esc(p.name)}" width="360" height="480" loading="${eager ? "eager" : "lazy"}"${eager ? ' fetchpriority="high"' : ""} decoding="async" onerror="if(!this.dataset.imgfb){this.dataset.imgfb=1;this.src=this.dataset.orig}else{this.style.display='none'}">
         ${discount}
         <div class="hero-product-price"><span>${money(p.current)}</span>${oldPrice}</div>
       </article>`;
@@ -359,7 +408,7 @@ function renderHeroProducts() {
     .map((c) => {
       const items = [];
       for (let i = 0; i < perCol; i++) items.push(pool[(c * perCol + i) % pool.length]);
-      const set = items.map(cardHtml).join("");
+      const set = items.map((p, i) => cardHtml(p, i === 0)).join("");
       return `<div class="hero-col hero-col-${c + 1}"><div class="hero-col-track">${set}${set}</div></div>`;
     })
     .join("");
@@ -546,14 +595,14 @@ function renderDetail() {
       <div class="detail-gallery">
         <div class="detail-main">
           ${main
-            ? `<img id="detailMainImg" src="${esc(main)}" alt="${esc(p.name)}" onerror="this.style.display='none'">`
+            ? `<img id="detailMainImg" src="${esc(imgUrl(main, 900))}" data-orig="${esc(main)}" alt="${esc(p.name)}" width="900" height="900" fetchpriority="high" decoding="async" onerror="if(!this.dataset.imgfb){this.dataset.imgfb=1;this.src=this.dataset.orig}else{this.style.display='none'}">`
             : `<div class="sample-art"><span>RUPAI</span></div>`}
           ${p.images.length > 1 ? `<span class="detail-counter" id="detailCounter">${detail.imageIdx + 1}/${p.images.length}</span>` : ""}
           ${p.images.length > 1 ? `<button type="button" class="gallery-arrow gallery-prev" data-gallery-nav="-1" aria-label="আগের ছবি">‹</button><button type="button" class="gallery-arrow gallery-next" data-gallery-nav="1" aria-label="পরের ছবি">›</button>` : ""}
         </div>
         ${p.images.length > 1
           ? `<div class="detail-thumbs-wrap"><button type="button" class="thumb-arrow thumb-prev" data-gallery-nav="-1" aria-label="আগের ছবি">‹</button><div class="detail-thumbs">${p.images
-              .map((src, i) => `<img class="detail-thumb${i === detail.imageIdx ? " active" : ""}" data-thumb="${i}" src="${esc(src)}" alt="">`)
+              .map((src, i) => `<img class="detail-thumb${i === detail.imageIdx ? " active" : ""}" data-thumb="${i}" src="${esc(imgUrl(src, 160))}" data-orig="${esc(src)}" alt="" width="72" height="72" loading="lazy" decoding="async" onerror="if(!this.dataset.imgfb){this.dataset.imgfb=1;this.src=this.dataset.orig}else{this.style.display='none'}">`)
               .join("")}</div><button type="button" class="thumb-arrow thumb-next" data-gallery-nav="1" aria-label="পরের ছবি">›</button></div>`
           : ""}
       </div>
@@ -619,7 +668,12 @@ function setDetailImage(idx) {
   const n = p.images.length;
   detail.imageIdx = ((idx % n) + n) % n;
   const img = $("#detailMainImg");
-  if (img) img.src = p.images[detail.imageIdx];
+  if (img) {
+    const src = p.images[detail.imageIdx];
+    img.dataset.imgfb = "";
+    img.dataset.orig = src;
+    img.src = imgUrl(src, 900);
+  }
   const counter = $("#detailCounter");
   if (counter) counter.textContent = `${detail.imageIdx + 1}/${n}`;
   document.querySelectorAll(".detail-thumb").forEach((t, i) =>
@@ -685,7 +739,7 @@ function renderBag() {
     host.innerHTML = bag
       .map((item) => `
         <div class="bag-item">
-          ${item.image ? `<img src="${esc(item.image)}" alt="" onerror="this.style.display='none'">` : `<div class="bag-thumb">R.</div>`}
+          ${item.image ? `<img src="${esc(imgUrl(item.image, 120))}" data-orig="${esc(item.image)}" alt="" loading="lazy" decoding="async" onerror="if(!this.dataset.imgfb){this.dataset.imgfb=1;this.src=this.dataset.orig}else{this.style.display='none'}">` : `<div class="bag-thumb">R.</div>`}
           <div class="bag-info">
             <strong>${esc(item.name)}</strong>
             ${item.size ? `<span>সাইজ: ${esc(item.size)}</span>` : ""}

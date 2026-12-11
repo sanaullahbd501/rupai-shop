@@ -600,6 +600,7 @@ body.detail-open .topline {
   width: 72px;
   height: 72px;
   object-fit: cover;
+  background: #f6e8ea;
   border-radius: 8px;
   cursor: pointer;
   border: 2px solid transparent;

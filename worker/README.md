@@ -54,6 +54,7 @@ feed, which was stale (last success 15 Oct 2026) and publicly exposed
 - `GET /products?updated_since=...` — changed products only
 - `GET /products/<id>` — one product
 - `GET /health` — `{ ok, updated_at, catalog_last_success, catalog_count, sheet: {ok, rows, error}, overrides: {count, own_count, updated_at}, diff, changes: {count, latest_at} }`
+- `GET /img/<file>?w=<width>` — resized product photo via the Worker's image proxy (Supabase render endpoint, original as fallback), edge-cached for a year. Width snaps to 120 / 160 / 360 / 400 / 480 / 900. No key needed — the storefront probes it once and falls back to original URLs until this Worker is pasted live.
 - `GET /changes` — `{ success, changes, count, updated_at }` — OFF-product change events (v3.1); buy-price events carry no amounts
 - `GET /overrides` — dashboard sync state (needs `X-Dashboard-Token`)
 - `POST /overrides` — `{ token, overrides, ownProducts }` (needs the token);
