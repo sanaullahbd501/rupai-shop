@@ -465,13 +465,14 @@
    Photos are real catalog images (top-sold saree / top-sold three-piece /
    newest collection). The gradient arch stays behind as the photo backdrop. */
 .category .cat-collage{position:absolute;inset:-70px -60px;overflow:hidden;transform:rotate(-9deg);z-index:0}
-.cat-track{display:flex;gap:8px;height:100%;width:max-content;animation:catSway 16s ease-in-out infinite alternate}
-.cat-track--right{animation-direction:reverse}
+.cat-track{display:flex;gap:8px;height:100%;width:max-content;animation:catSwayLeft 16s linear infinite}
+.cat-track--right{animation-name:catSwayRight}
 .cat-frame{flex:0 0 150px;height:100%;overflow:hidden;transform:skewX(-12deg);background:rgba(255,255,255,.08)}
 .cat-frame img{width:100%;height:100%;object-fit:cover;display:block;transform:skewX(12deg) scale(1.35)}
 .category .cat-shade{position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(60,5,22,.62),rgba(60,5,22,.34) 42%,rgba(60,5,22,.34) 58%,rgba(60,5,22,.68))}
 .category strong{text-shadow:0 1px 12px rgba(40,0,10,.6)}
-@keyframes catSway{from{transform:translateX(0)}to{transform:translateX(-158px)}}
+@keyframes catSwayLeft{from{transform:translateX(0)}to{transform:translateX(-474px)}}
+@keyframes catSwayRight{from{transform:translateX(-474px)}to{transform:translateX(0)}}
 .js-reveal .category{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
 .js-reveal .category.in-view{opacity:1;transform:translateY(0)}
 @media (prefers-reduced-motion:reduce){.cat-track{animation:none}.js-reveal .category{opacity:1;transform:none;transition:none}}
