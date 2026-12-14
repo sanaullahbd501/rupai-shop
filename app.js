@@ -525,10 +525,59 @@ function route() {
   }
 }
 
+// ---- SEO: keep title/meta/OG/JSON-LD in sync with the open page ---------
+const SITE_URL = "https://rupai-shop.pages.dev/";
+const HOME_TITLE = "রুপাই শপ | শাড়ি, থ্রি-পিস ও বোরখা অনলাইনে কিনুন — ক্যাশ অন ডেলিভারি";
+const HOME_DESC = "রুপাই শপে প্রিমিয়াম শাড়ি, থ্রি-পিস, টু-পিস ও বোরখার নতুন কালেকশন। সাশ্রয়ী দামে সারা দেশে হোম ডেলিভারি, পণ্য দেখে টাকা দিন — ক্যাশ অন ডেলিভারি।";
+function setMeta(selector, attr, value) {
+  const el = document.head.querySelector(selector);
+  if (el) el.setAttribute(attr, value);
+}
+function setSeo({ title, description, url, image, product }) {
+  document.title = title;
+  setMeta('meta[name="description"]', "content", description);
+  setMeta('meta[property="og:title"]', "content", title);
+  setMeta('meta[property="og:description"]', "content", description);
+  setMeta('meta[property="og:url"]', "content", url);
+  setMeta('meta[property="og:type"]', "content", product ? "product" : "website");
+  if (image) {
+    setMeta('meta[property="og:image"]', "content", image);
+    setMeta('meta[name="twitter:image"]', "content", image);
+  }
+  setMeta('meta[name="twitter:title"]', "content", title);
+  setMeta('meta[name="twitter:description"]', "content", description);
+  setMeta('link[rel="canonical"]', "href", url);
+  let ld = document.getElementById("product-jsonld");
+  if (!product) { if (ld) ld.remove(); return; }
+  if (!ld) {
+    ld = document.createElement("script");
+    ld.type = "application/ld+json";
+    ld.id = "product-jsonld";
+    document.head.appendChild(ld);
+  }
+  ld.textContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: (product.description || "").slice(0, 300),
+    image: product.images.slice(0, 5),
+    category: product.categoryLabel || undefined,
+    offers: {
+      "@type": "Offer",
+      url,
+      priceCurrency: "BDT",
+      price: product.current,
+      availability: product.outOfStock
+        ? "https://schema.org/OutOfStock"
+        : "https://schema.org/InStock",
+    },
+  });
+}
+
 function showHome() {
   detail = null;
   document.body.classList.remove("detail-open");
-  document.title = "RUPAI SHOP | Premium Fashion";
+  setSeo({ title: HOME_TITLE, description: HOME_DESC, url: SITE_URL, image: SITE_URL + "assets/rupai-logo.jpg" });
 }
 
 function showDetail(id) {
@@ -536,7 +585,13 @@ function showDetail(id) {
   if (!p) { showHome(); return; }
   detail = { product: p, size: p.sizes.length ? p.sizes[0] : null, imageIdx: 0, qty: 1 };
   document.body.classList.add("detail-open");
-  document.title = `${p.name} | রুপাই শপ`;
+  setSeo({
+    title: `${p.name} | রুপাই শপ`,
+    description: (p.description || `${p.name} — রুপাই শপে কিনুন, সারা দেশে ক্যাশ অন ডেলিভারি।`).slice(0, 160),
+    url: SITE_URL + "#/product/" + encodeURIComponent(p.id),
+    image: p.images[0] || SITE_URL + "assets/rupai-logo.jpg",
+    product: p,
+  });
   renderDetail();
   window.scrollTo({ top: 0 });
 }
@@ -602,7 +657,7 @@ function renderDetail() {
         </div>
         ${p.images.length > 1
           ? `<div class="detail-thumbs-wrap"><button type="button" class="thumb-arrow thumb-prev" data-gallery-nav="-1" aria-label="আগের ছবি">‹</button><div class="detail-thumbs">${p.images
-              .map((src, i) => `<img class="detail-thumb${i === detail.imageIdx ? " active" : ""}" data-thumb="${i}" src="${esc(imgUrl(src, 160))}" data-orig="${esc(src)}" alt="" width="72" height="72" loading="lazy" decoding="async" onerror="if(!this.dataset.imgfb){this.dataset.imgfb=1;this.src=this.dataset.orig}else{this.style.display='none'}">`)
+              .map((src, i) => `<img class="detail-thumb${i === detail.imageIdx ? " active" : ""}" data-thumb="${i}" src="${esc(imgUrl(src, 160))}" data-orig="${esc(src)}" alt="${esc(p.name)} ছবি ${i + 1}" width="72" height="72" loading="lazy" decoding="async" onerror="if(!this.dataset.imgfb){this.dataset.imgfb=1;this.src=this.dataset.orig}else{this.style.display='none'}">`)
               .join("")}</div><button type="button" class="thumb-arrow thumb-next" data-gallery-nav="1" aria-label="পরের ছবি">›</button></div>`
           : ""}
       </div>
