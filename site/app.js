@@ -1057,9 +1057,9 @@ $("#bagClear").addEventListener("click", () => {
   renderBag();
 });
 $("#bagCheckout").addEventListener("click", () => {
-  // Honest placeholder: live order submission (POST /orders) is NOT wired
-  // yet. Nothing is ordered, charged or sent from this button.
-  toast("অনলাইন অর্ডার শীঘ্রই আসছে। আপনার ব্যাগ এই ব্রাউজারে সংরক্ষিত আছে।");
+  // DEMO checkout (15 Dec 2026, approved by Sana bhai): opens
+  // checkout.html, clearly marked DEMO, sends no real order.
+  location.href = "checkout.html";
 });
 
 function closeSearch() {

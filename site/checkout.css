@@ -1,0 +1,53 @@
+:root{--burgundy:#861830;--ink:#2b1a1e;--muted:#7a5c63;--pink:#fdf3f5;--border:#f0d9de}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;color:var(--ink);background:var(--pink)}
+.demo-banner{background:#3d0a16;color:#fff;text-align:center;padding:8px 12px;font-size:13px;font-weight:600}
+.co-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.brand img{width:44px;height:44px;object-fit:cover;border-radius:8px}
+.brand b{display:block;font-size:18px;color:var(--burgundy)}
+.brand small{letter-spacing:2px;font-size:10px;color:var(--muted)}
+.back-link{color:var(--burgundy);text-decoration:none;font-weight:600;font-size:14px}
+.co-main{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
+.co-main h1{color:var(--burgundy);margin:8px 0 4px;font-size:26px}
+.co-sub{color:var(--muted);margin:0 0 18px}
+.co-grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:860px){.co-grid{grid-template-columns:1.2fr .8fr}}
+.card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{margin:0 0 14px;font-size:18px;color:var(--burgundy)}
+label{display:block;margin-bottom:14px;font-weight:600;font-size:14px}
+input[type=text],input[type=tel],textarea,select{width:100%;margin-top:6px;padding:12px;border:1px solid var(--border);border-radius:10px;font:inherit;font-weight:400;background:#fff}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--burgundy);outline-offset:1px}
+.invalid{border-color:#c0392b!important}
+.err{display:none;color:#c0392b;font-weight:600;margin-top:4px}
+.err.show{display:block}
+.pay-option{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer}
+.pay-option input{margin-top:3px;accent-color:var(--burgundy)}
+.pay-option small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
+.pay-option.disabled{opacity:.55;cursor:not-allowed}
+.summary{position:sticky;top:76px}
+.co-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.co-item img,.co-thumb{width:64px;height:64px;object-fit:contain;background:var(--pink);border-radius:8px;flex:none}
+.co-thumb{display:grid;place-items:center;color:var(--burgundy);font-weight:700}
+.co-item-info{flex:1;min-width:0}
+.co-item-info strong{display:block;font-size:14px}
+.co-item-info span{color:var(--muted);font-size:13px;display:block}
+.co-item-side{text-align:right}
+.co-qty{display:inline-flex;align-items:center;gap:8px;margin-top:6px}
+.co-qty button{width:28px;height:28px;border:1px solid var(--border);background:#fff;border-radius:8px;font-size:16px;cursor:pointer}
+.co-remove{border:0;background:none;color:#c0392b;cursor:pointer;font-size:13px;padding:4px 0}
+.sum-rows{margin-top:14px}
+.sum-rows>div{display:flex;justify-content:space-between;padding:6px 0}
+.sum-rows .grand{border-top:2px solid var(--border);margin-top:6px;padding-top:12px;font-size:18px;color:var(--burgundy)}
+.cod-note{background:var(--pink);border-radius:10px;padding:10px 12px;font-size:14px}
+.place-order{width:100%;background:var(--burgundy);color:#fff;border:0;border-radius:12px;padding:15px;font:inherit;font-weight:700;font-size:17px;cursor:pointer;margin-top:12px}
+.place-order:disabled{opacity:.5;cursor:not-allowed}
+.place-order.as-link{display:block;text-align:center;text-decoration:none}
+.policy-note{color:var(--muted);font-size:13px;line-height:1.6}
+.empty{text-align:center;color:var(--muted);padding:24px 0}
+.hidden{display:none!important}
+.success-card{text-align:center;max-width:640px;margin:24px auto}
+.success-icon{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:var(--burgundy);color:#fff;font-size:34px;display:grid;place-items:center}
+.demo-tag{display:inline-block;background:#3d0a16;color:#fff;border-radius:999px;padding:4px 14px;font-size:13px;font-weight:700}
+.success-summary{text-align:left;margin:16px 0}
+.success-summary .sum-rows{border-top:1px solid var(--border)}

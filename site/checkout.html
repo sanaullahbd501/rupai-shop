@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#861830">
+<meta name="robots" content="noindex">
+<title>চেকআউট | রুপাই শপ</title>
+<link rel="icon" href="assets/rupai-logo.jpg">
+<link rel="stylesheet" href="checkout.css">
+</head>
+<body>
+<div class="demo-banner">DEMO — এটি পরীক্ষামূলক চেকআউট। এখানে অর্ডার করলে সত্যিকারের অর্ডার যাবে না।</div>
+<header class="co-header">
+  <a class="brand" href="index.html"><img src="assets/rupai-logo.jpg" alt="রুপাই শপ"><span><b>রুপাই শপ</b><small>PREMIUM FASHION</small></span></a>
+  <a class="back-link" href="index.html#products">← কেনাকাটা চালিয়ে যান</a>
+</header>
+
+<main class="co-main" id="checkoutMain">
+  <h1>অর্ডার সম্পন্ন করুন</h1>
+  <p class="co-sub">অগ্রিম টাকা লাগে না — পণ্য হাতে পেয়ে দেখে টাকা দিন (ক্যাশ অন ডেলিভারি)।</p>
+
+  <div class="co-grid">
+    <form id="checkoutForm" novalidate>
+      <section class="card">
+        <h2>১. আপনার তথ্য</h2>
+        <label>আপনার নাম *
+          <input id="fName" type="text" autocomplete="name" placeholder="যেমন: রহিমা খাতুন">
+          <small class="err" id="eName"></small>
+        </label>
+        <label>মোবাইল নম্বর *
+          <input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="01XXXXXXXXX" maxlength="14">
+          <small class="err" id="ePhone"></small>
+        </label>
+        <label>সম্পূর্ণ ঠিকানা *
+          <textarea id="fAddress" rows="3" autocomplete="street-address" placeholder="বাসা/হোল্ডিং, রোড, এলাকা, থানা, জেলা"></textarea>
+          <small class="err" id="eAddress"></small>
+        </label>
+        <label>ডেলিভারি এলাকা *
+          <select id="fArea">
+            <option value="">এলাকা বেছে নিন</option>
+            <option value="dhaka_inside">ঢাকার ভিতরে — ডেলিভারি চার্জ ৳৮০</option>
+            <option value="dhaka_suburb">ঢাকার আশেপাশে — ডেলিভারি চার্জ ৳১০০</option>
+            <option value="dhaka_outside">ঢাকার বাইরে — ডেলিভারি চার্জ ৳১৩০</option>
+          </select>
+          <small class="err" id="eArea"></small>
+        </label>
+        <label>নোট (ঐচ্ছিক)
+          <textarea id="fNote" rows="2" placeholder="বিশেষ কিছু জানাতে চাইলে লিখুন"></textarea>
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>২. পেমেন্ট পদ্ধতি</h2>
+        <label class="pay-option">
+          <input type="radio" name="pay" value="cod" checked>
+          <span><b>ক্যাশ অন ডেলিভারি</b><small>পণ্য হাতে পেয়ে দেখে টাকা দিন</small></span>
+        </label>
+        <label class="pay-option disabled">
+          <input type="radio" name="pay" value="bkash" disabled>
+          <span><b>বিকাশ</b><small>শীঘ্রই আসছে</small></span>
+        </label>
+        <label class="pay-option disabled">
+          <input type="radio" name="pay" value="nagad" disabled>
+          <span><b>নগদ</b><small>শীঘ্রই আসছে</small></span>
+        </label>
+      </section>
+    </form>
+
+    <aside class="card summary">
+      <h2>অর্ডার সারসংক্ষেপ</h2>
+      <div id="coItems"></div>
+      <div class="sum-rows">
+        <div><span>সাবটোটাল</span><b id="sumSubtotal">৳০</b></div>
+        <div><span>ডেলিভারি চার্জ</span><b id="sumDelivery">এলাকা বেছে নিন</b></div>
+        <div class="grand"><span>সর্বমোট</span><b id="sumTotal">৳০</b></div>
+      </div>
+      <p class="cod-note" id="codNote"></p>
+      <button id="placeOrderBtn" class="place-order" type="button">অর্ডার করুন (DEMO)</button>
+      <p class="policy-note">ডেলিভারির সময় পণ্য চেক করে নিন। ভুল/ক্ষতিগ্রস্ত পণ্য পেলে ৭ দিনের মধ্যে রিটার্ন/এক্সচেঞ্জ করা যাবে। শিপিংয়ের আগে অর্ডার বাতিল করা যাবে।</p>
+    </aside>
+  </div>
+</main>
+
+<main class="co-main hidden" id="successMain">
+  <div class="card success-card">
+    <div class="success-icon">✓</div>
+    <h1>ধন্যবাদ! আপনার অর্ডারটি গ্রহণ করা হয়েছে</h1>
+    <p class="demo-tag">DEMO অর্ডার — সত্যিকারের অর্ডার পাঠানো হয়নি</p>
+    <p>অর্ডার নম্বর: <b id="successOrderNo"></b></p>
+    <div id="successSummary" class="success-summary"></div>
+    <p class="cod-note" id="successCod"></p>
+    <p>আমাদের টিম শীঘ্রই ফোন করে অর্ডারটি নিশ্চিত করবে।</p>
+    <a class="place-order as-link" href="index.html#products">আরো কেনাকাটা করুন</a>
+  </div>
+</main>
+
+<script src="checkout.js"></script>
+</body>
+</html>
